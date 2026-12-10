@@ -19,12 +19,10 @@ jest.mock('speakeasy', () => ({
 jest.mock('bcryptjs', () => ({
   compareSync: jest.fn((value: string, hash: string) => hash === `hash(${value})`),
 }))
-jest.mock('@/lib/email', () => ({ sendBackupCodesEmail: jest.fn(() => Promise.resolve()) }))
 
 import handler from '@/pages/api/auth/2fa/verify'
 import { getUserFromRequest, signToken } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { sendBackupCodesEmail } from '@/lib/email'
 
 describe('POST /api/auth/2fa/verify setup', () => {
   beforeEach(() => jest.clearAllMocks())
@@ -68,7 +66,6 @@ describe('POST /api/auth/2fa/verify setup', () => {
     // Enabling 2FA revokes other sessions and re-issues this one at the new version.
     expect(signToken).toHaveBeenCalledWith(expect.objectContaining({ sub: 'u1', tv: 3 }))
     expect(res.getHeader('set-cookie')).toEqual(expect.stringContaining('token=rotated-session'))
-    expect(sendBackupCodesEmail).toHaveBeenCalledWith('user@example.com', 'User', backupCodes)
     expect(res._getStatusCode()).toBe(200)
   })
 
@@ -114,6 +111,5 @@ describe('POST /api/auth/2fa/verify setup', () => {
     await handler(req as never, res as never)
 
     expect(res._getStatusCode()).toBe(409)
-    expect(sendBackupCodesEmail).not.toHaveBeenCalled()
   })
 })

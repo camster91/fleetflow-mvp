@@ -27,6 +27,7 @@ export default function SecuritySettingsPage() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
+  const [changingPassword, setChangingPassword] = useState(false)
   const [loggingOutEverywhere, setLoggingOutEverywhere] = useState(false)
 
   useEffect(() => {
@@ -50,6 +51,28 @@ export default function SecuritySettingsPage() {
       console.error('Failed to fetch security settings:', error)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const changePassword = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const form = event.currentTarget
+    setChangingPassword(true)
+    setError('')
+    setSuccess('')
+    try {
+      const response = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.fromEntries(new FormData(form))),
+      })
+      if (!response.ok) throw new Error((await response.json()).error || 'Could not change your password')
+      form.reset()
+      setSuccess('Password changed. Your other devices were signed out.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not change your password')
+    } finally {
+      setChangingPassword(false)
     }
   }
 
@@ -210,7 +233,7 @@ export default function SecuritySettingsPage() {
                     <p className="text-sm text-slate-600 mt-1">
                       {securitySettings?.twoFactorEnabled
                         ? 'Your account is protected with an authenticator app.'
-                        : 'Require an authenticator code after the emailed sign-in code.'}
+                        : 'Require an authenticator code after your password.'}
                     </p>
                   </div>
                   <div className="flex items-center space-x-2">
@@ -255,13 +278,38 @@ export default function SecuritySettingsPage() {
           <div className="space-y-6">
             <div className="bg-white rounded-lg shadow-xs border border-slate-200 overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-200 bg-slate-50">
+                <h2 className="text-lg font-semibold text-slate-900">Change password</h2>
+              </div>
+              <form className="p-6 space-y-4" onSubmit={changePassword}>
+                <Input
+                  fullWidth
+                  name="currentPassword"
+                  label="Current password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                />
+                <Input
+                  fullWidth
+                  name="newPassword"
+                  label="New password (at least 10 characters)"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={10}
+                  maxLength={128}
+                  required
+                />
+                <Button type="submit" variant="outline" loading={changingPassword} fullWidth>
+                  Change password
+                </Button>
+              </form>
+            </div>
+
+            <div className="bg-white rounded-lg shadow-xs border border-slate-200 overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-200 bg-slate-50">
                 <h2 className="text-lg font-semibold text-slate-900">Security Status</h2>
               </div>
               <div className="p-6 space-y-4">
-                <div className="flex items-center space-x-3">
-                  <CheckCircle className="h-5 w-5 text-green-500" />
-                  <span className="text-sm text-slate-700">Passwordless email sign-in</span>
-                </div>
                 <div className="flex items-center space-x-3">
                   {securitySettings?.twoFactorEnabled ? (
                     <>
@@ -274,10 +322,6 @@ export default function SecuritySettingsPage() {
                       <span className="text-sm text-slate-700">2FA not enabled</span>
                     </>
                   )}
-                </div>
-                <div className="flex items-center space-x-3">
-                  <CheckCircle className="h-5 w-5 text-green-500" />
-                  <span className="text-sm text-slate-700">Email verified</span>
                 </div>
               </div>
             </div>

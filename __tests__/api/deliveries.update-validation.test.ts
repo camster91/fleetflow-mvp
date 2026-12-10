@@ -11,10 +11,6 @@ jest.mock('@/lib/prisma', () => ({
     $transaction: jest.fn(),
   },
 }))
-jest.mock('@/lib/email.server', () => ({
-  notifyDeliveryAssigned: jest.fn(() => Promise.resolve()),
-  notifyDeliveryStatus: jest.fn(() => Promise.resolve()),
-}))
 
 import handler from '@/pages/api/deliveries/[id]/index'
 import { requireTenantContext } from '@/lib/apiAuth'

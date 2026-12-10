@@ -3,7 +3,6 @@ import { prisma } from '../../../lib/prisma'
 import { runWrites } from '../../../lib/runWrites'
 import { dbToDelivery, deliveryToDb, logActivity } from '../../../lib/fleet'
 import type { Delivery } from '../../../lib/fleet'
-import { notifyDeliveryAssigned } from '../../../lib/email.server'
 import { deliveryCreateSchema, invalidDeliveryFields } from '../../../lib/deliveryTransitions'
 import { requireTenantContext, assertSameOrigin } from '../../../lib/apiAuth'
 import { canAssignDrivers, canManageDeliveries, canViewDeliveries } from '../../../lib/permissions'
@@ -94,30 +93,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return created
     }).catch(idempotency.replayOnConflict)
     if (!delivery) return
-    // The delivery is already committed. Notifications are best-effort so a
-    // failure here never turns into a 500 that prompts a duplicate retry.
-    if (delivery.assignedDriverId) {
-      try {
-        const driverUser = await prisma.user.findFirst({
-          where: {
-            id: delivery.assignedDriverId,
-          },
-        })
-        if (driverUser) {
-          if (driverUser.email) {
-            notifyDeliveryAssigned(
-              delivery,
-              driverUser.name || delivery.driver || 'Unknown driver',
-              driverUser.email,
-              session.user.name || 'Manager'
-            ).catch(console.error)
-          }
-        }
-      } catch (error) {
-        console.error('Delivery assignment notification failed', error)
-      }
-    }
-
     return res.status(201).json(dbToDelivery(delivery))
   }
 

@@ -1,4 +1,4 @@
-// Shared account-lockout policy for login codes and 2FA challenges.
+// Shared account-lockout policy for passwords and 2FA challenges.
 import type { PrismaClient } from '@prisma/client'
 
 export const LOGIN_MAX_FAILED_ATTEMPTS = 5

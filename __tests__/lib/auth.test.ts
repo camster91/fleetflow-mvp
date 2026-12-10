@@ -1,4 +1,5 @@
-import { verifyToken, signToken, hashPassword, verifyPassword, getUserFromRequest, tokenVersionOf } from '@/lib/auth'
+import { verifyToken, signToken, getUserFromRequest, tokenVersionOf } from '@/lib/auth'
+import { hashPassword, verifyPassword } from '@/lib/passwords'
 import { prisma } from '@/lib/prisma'
 import type { NextApiRequest } from 'next'
 

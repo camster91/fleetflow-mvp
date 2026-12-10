@@ -12,7 +12,7 @@ A fleet management app for small delivery teams, branded **Fleetvera** (some int
 - Next.js Pages Router (do not switch to the App Router) on Cloudflare Workers through OpenNext
 - Prisma on Cloudflare D1. The `DB` binding is in `wrangler.jsonc`; there is no database URL.
 - Own JWT login (`lib/auth.ts`, HTTP-only `token` cookie). Do not add a second session system.
-- Mailgun over `fetch` (`lib/email.ts`)
+- No email is sent. Account links are made in the app and shared by hand (`lib/passwordLinks.ts`).
 
 ## Database rules
 
@@ -21,7 +21,7 @@ A fleet management app for small delivery teams, branded **Fleetvera** (some int
 
 ## Getting in
 
-- The first admin is the owner of the `ADMIN_EMAIL` inbox. Everyone else is invited from the Team page.
+- The first admin comes from `npm run account-link`. Everyone else gets a link from the Team page.
 
 ## Do not
 

@@ -1,7 +1,6 @@
 import { createMocks } from 'node-mocks-http'
 
 const mockTx = {
-  $executeRaw: jest.fn(),
   user: { findMany: jest.fn(), upsert: jest.fn() },
   teamMember: {
     findMany: jest.fn(),
@@ -15,13 +14,14 @@ jest.mock('@/lib/auth', () => ({
   getServerSession: jest.fn(),
   authOptions: {},
 }))
-jest.mock('@/lib/apiAuth', () => ({ assertSameOrigin: jest.fn(() => true) }))
-jest.mock('@/lib/email', () => ({
-  sendTeamInvitationEmail: jest.fn(async () => ({ success: true })),
+jest.mock('@/lib/apiAuth', () => ({ assertSameOrigin: jest.fn(() => true), TEAM_INVITE_TTL_MS: 1000 }))
+jest.mock('@/lib/passwordLinks', () => ({
+  createInviteLink: jest.fn(async (member: { id: string }) => `/link-for-${member.id}`),
 }))
 jest.mock('@/lib/prisma', () => ({
   prisma: {
     team: { findFirst: jest.fn() },
+    teamMember: { findMany: jest.fn().mockResolvedValue([]) },
     $transaction: jest.fn((callback: (client: typeof mockTx) => unknown) => callback(mockTx)),
   },
 }))
@@ -29,12 +29,11 @@ jest.mock('@/lib/prisma', () => ({
 import handler from '@/pages/api/team/invite'
 import { getServerSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { sendTeamInvitationEmail } from '@/lib/email'
 
 describe('team invitation provisioning', () => {
   beforeEach(() => jest.clearAllMocks())
 
-  it('provisions a passwordless account and emails an invitation-specific URL', async () => {
+  it('provisions a passwordless account and returns a link to share', async () => {
     ;(getServerSession as jest.Mock).mockResolvedValue({
       user: { id: 'owner-1', email: 'owner@example.com', name: 'Owner' },
     })
@@ -49,6 +48,9 @@ describe('team invitation provisioning', () => {
     mockTx.teamMember.count.mockResolvedValue(0)
     mockTx.user.upsert.mockResolvedValue({ id: 'invited-user' })
     mockTx.teamMember.create.mockResolvedValue({ id: 'invite-1' })
+    ;(prisma.teamMember.findMany as jest.Mock).mockResolvedValueOnce([
+      { id: 'invite-1', userId: 'invited-user', teamId: 'team-1' },
+    ])
     const { req, res } = createMocks({
       method: 'POST',
       body: { teamId: 'team-1', emails: ['new@example.com'], role: 'MEMBER' },
@@ -69,7 +71,10 @@ describe('team invitation provisioning', () => {
         data: expect.objectContaining({ userId: 'invited-user', inviteeEmail: 'new@example.com' }),
       })
     )
-    expect(sendTeamInvitationEmail).toHaveBeenCalledWith('new@example.com', 'Owner', 'MEMBER', 'Acme', 'invite-1')
+    expect(JSON.parse(res._getData()).results[0]).toMatchObject({
+      email: 'new@example.com',
+      path: '/link-for-invite-1',
+    })
   })
 
   it('counts pending invitations against the team seat limit', async () => {

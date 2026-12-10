@@ -168,9 +168,6 @@ export default function AcceptInvitePage() {
               Sign in to Accept
               <ArrowRight className="h-4 w-4 ml-2" />
             </Button>
-            <p className="text-center text-sm text-slate-500">
-              We&apos;ll email the invited address a one-time code. No password is required.
-            </p>
           </div>
         </Card>
       </AuthLayout>

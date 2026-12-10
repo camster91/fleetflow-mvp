@@ -2,8 +2,8 @@ import { NextApiRequest, NextApiResponse } from 'next'
 import { getServerSession, authOptions } from '../../../lib/auth'
 import { prisma } from '../../../lib/prisma'
 import { runWrites } from '../../../lib/runWrites'
-import { sendTeamInvitationEmail } from '../../../lib/email'
-import { assertSameOrigin } from '../../../lib/apiAuth'
+import { createInviteLink } from '../../../lib/passwordLinks'
+import { assertSameOrigin, TEAM_INVITE_TTL_MS } from '../../../lib/apiAuth'
 import { parseBody, teamInviteSchema } from '../../../lib/validation'
 import { canAssignRole } from '../../../lib/permissions'
 import type { TeamRole } from '../../../types'
@@ -65,7 +65,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(403).json({ error: 'You do not have permission to assign this role' })
     }
 
-    const results: Array<{ email: string; status: string; invitationId?: string }> = []
+    const results: Array<{ email: string; status: string; invitationId?: string; path?: string }> = []
     const errors: Array<{ email: string; error: string }> = []
 
     await runWrites(async (tx) => {
@@ -157,15 +157,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
     })
 
-    // Fire-and-forget emails in parallel (don't block response)
-    const inviterName = (session.user as { name?: string | null }).name || session.user.email || 'A team member'
-    await Promise.allSettled(
-      results.map((r) =>
-        sendTeamInvitationEmail(r.email, inviterName, assignedRole, team.name, r.invitationId!).catch((err: Error) => {
-          console.error(`Failed to send invitation email to ${r.email}:`, err.message)
-        })
-      )
-    )
+    // The inviter sends these links by hand; the app sends no email.
+    const invited = await prisma.teamMember.findMany({
+      where: { id: { in: results.flatMap((result) => result.invitationId ?? []) } },
+      select: { id: true, userId: true, teamId: true },
+    })
+    for (const result of results) {
+      const member = invited.find((candidate) => candidate.id === result.invitationId)
+      if (member) result.path = await createInviteLink(member, TEAM_INVITE_TTL_MS)
+    }
 
     return res.status(200).json({
       success: true,

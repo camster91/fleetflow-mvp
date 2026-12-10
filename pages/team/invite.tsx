@@ -8,8 +8,9 @@ import { Input } from '../../components/ui/Input'
 import { Badge } from '../../components/ui/Badge'
 import { resolveActiveTeamId } from '../../hooks/useWorkspaceRole'
 import { getAllRoles, getRoleDescription } from '../../lib/permissions'
-import { Mail, Plus, X, Send, Users, ChevronDown } from 'lucide-react'
+import { Mail, Plus, X, Link as LinkIcon, Users, ChevronDown } from 'lucide-react'
 import { notify } from '../../services/notifications'
+import { ShareLinks, type ShareLink } from '../../components/team/ShareLinks'
 import { TeamRole } from '../../types'
 
 interface InviteForm {
@@ -20,7 +21,7 @@ interface InviteForm {
 export default function InvitePage() {
   const router = useRouter()
   const [invites, setInvites] = useState<InviteForm[]>([{ email: '', role: 'MEMBER' as TeamRole }])
-  const [message, setMessage] = useState('')
+  const [links, setLinks] = useState<ShareLink[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [showRoleDropdown, setShowRoleDropdown] = useState<number | null>(null)
   const [teamId, setTeamId] = useState<string | null>(null)
@@ -72,29 +73,32 @@ export default function InvitePage() {
     }
 
     setIsLoading(true)
+    const made: ShareLink[] = []
+    const remaining = new Set(validInvites)
     try {
-      const response = await fetch('/api/team/invite', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          teamId,
-          emails: validInvites.map((i) => i.email),
-          role: validInvites[0].role, // For simplicity, using first role
-          message,
-        }),
-      })
-
-      if (response.ok) {
-        notify.success(`Invitations sent to ${validInvites.length} member(s)`)
-        router.push('/team')
-      } else {
-        const error = await response.json()
-        notify.error(error.error || 'Failed to send invitations')
+      for (const invite of validInvites) {
+        const response = await fetch('/api/team/invite', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ teamId, emails: [invite.email], role: invite.role }),
+        })
+        const data = await response.json()
+        const result = data.results?.[0]
+        if (response.ok && result?.path) {
+          made.push({ kind: 'invite', email: result.email, path: result.path })
+          remaining.delete(invite)
+        } else {
+          notify.error(`${invite.email}: ${data.errors?.[0]?.error || data.error || 'Could not invite'}`)
+        }
       }
-    } catch (error) {
-      notify.error('Failed to send invitations')
+    } catch {
+      notify.error('Could not finish inviting. Please try again.')
     } finally {
+      // Keep whatever worked on screen: the links are needed to let people in.
+      setLinks((current) => [...current.filter((old) => !made.some((link) => link.email === old.email)), ...made])
+      setInvites(remaining.size > 0 ? [...remaining] : [{ email: '', role: 'MEMBER' as TeamRole }])
       setIsLoading(false)
+      if (made.length > 0) window.scrollTo({ top: 0, behavior: 'smooth' })
     }
   }
 
@@ -103,6 +107,12 @@ export default function InvitePage() {
       breadcrumbs={[{ label: 'Dashboard', href: '/' }, { label: 'Team', href: '/team' }, { label: 'Invite Members' }]}
     >
       <PageHeader title="Invite Team Members" subtitle="Add new members to your team and assign their roles" />
+
+      {links.length > 0 && (
+        <div className="max-w-2xl">
+          <ShareLinks links={links} />
+        </div>
+      )}
 
       {noTeam ? (
         <div className="max-w-2xl">
@@ -209,18 +219,6 @@ export default function InvitePage() {
                 </Button>
               </div>
 
-              {/* Custom Message */}
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">Personal Message (Optional)</label>
-                <textarea
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Hey! I'd like you to join our team on Fleetvera to help manage our fleet..."
-                  rows={3}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
-                />
-              </div>
-
               {/* Role Summary */}
               <div className="bg-slate-50 p-4 rounded-lg">
                 <h4 className="text-sm font-medium text-slate-900 mb-3">Role Permissions</h4>
@@ -248,9 +246,9 @@ export default function InvitePage() {
                   variant="primary"
                   onClick={handleSubmit}
                   loading={isLoading}
-                  iconLeft={<Send className="h-4 w-4" />}
+                  iconLeft={<LinkIcon className="h-4 w-4" />}
                 >
-                  Send Invitations ({invites.filter((i) => validateEmail(i.email)).length})
+                  Create invite links ({invites.filter((i) => validateEmail(i.email)).length})
                 </Button>
               </div>
             </div>
@@ -262,8 +260,7 @@ export default function InvitePage() {
             <div>
               <p className="font-medium text-slate-700">Tip:</p>
               <p>
-                Team members will receive an email invitation. They can accept it to join your team and start
-                collaborating on fleet management.
+                You get a link for each person. Send it to them by text or chat, and they choose their own password.
               </p>
             </div>
           </div>
