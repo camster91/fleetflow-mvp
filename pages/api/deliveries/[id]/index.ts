@@ -2,7 +2,6 @@ import { NextApiRequest, NextApiResponse } from 'next'
 import { prisma } from '../../../../lib/prisma'
 import { runWrites } from '../../../../lib/runWrites'
 import { dbToDelivery, deliveryToDb, logActivity, mergeDeliveryUpdate } from '../../../../lib/fleet'
-import { notifyDeliveryAssigned, notifyDeliveryStatus } from '../../../../lib/email.server'
 import { requireTenantContext, assertSameOrigin } from '../../../../lib/apiAuth'
 import { canAssignDrivers, canManageDeliveries, canViewDeliveries } from '../../../../lib/permissions'
 import { resolveDriverAssignment } from '../../../../lib/driverAssignment'
@@ -86,34 +85,6 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       })
       return updated
     })
-    // Notify driver if newly assigned
-    if (typeof delivery.assignedDriverId === 'string' && delivery.assignedDriverId !== existing.assignedDriverId) {
-      const assignedDriverId = delivery.assignedDriverId
-      const driverUser = await prisma.user.findFirst({
-        where: {
-          id: assignedDriverId,
-        },
-      })
-      if (driverUser) {
-        if (driverUser.email) {
-          notifyDeliveryAssigned(
-            delivery,
-            driverUser.name || delivery.driver || 'Unknown driver',
-            driverUser.email,
-            session.user.name || 'Manager'
-          ).catch(console.error)
-        }
-      }
-    }
-
-    // Notify owner when delivery is completed
-    if (wasCompleted) {
-      const owner = await prisma.user.findUnique({ where: { id: existing.ownerId } })
-      if (owner?.email) {
-        notifyDeliveryStatus(delivery, [owner.email], 'admin').catch(console.error)
-      }
-    }
-
     return res.json(dbToDelivery(delivery))
   }
 

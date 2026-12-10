@@ -18,7 +18,8 @@
     "preview": "npm run build:cf && npm run db:migrate:local && wrangler dev",
     "deploy": "npm run build:cf && npm run db:migrate && opennextjs-cloudflare deploy",
     "db:migrate": "wrangler d1 migrations apply DB --remote",
-    "db:migrate:local": "wrangler d1 migrations apply DB --local"
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "account-link": "node scripts/account-link.mjs"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.20.17",

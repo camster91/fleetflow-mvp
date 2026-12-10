@@ -1,5 +1,4 @@
 import { SignJWT, jwtVerify } from 'jose'
-import bcrypt from 'bcryptjs'
 import { prisma } from './prisma'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { parse } from 'cookie'
@@ -43,14 +42,6 @@ export interface SessionUser {
 export interface Session {
   user: SessionUser
   expires?: string
-}
-
-export async function hashPassword(password: string): Promise<string> {
-  return bcrypt.hash(password, 12)
-}
-
-export async function verifyPassword(password: string, hash: string): Promise<boolean> {
-  return bcrypt.compare(password, hash)
 }
 
 /**

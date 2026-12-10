@@ -63,7 +63,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(423).json({ error: 'Account temporarily locked. Try again later.' })
     }
 
-    // Wrong 2FA codes count toward the same lockout as wrong login codes. The
+    // Wrong 2FA codes count toward the same lockout as wrong passwords. The
     // counter is incremented in the database, never written from the snapshot.
     const rejectInvalidCode = async () => {
       await recordFailedAttempt(prisma, userId)

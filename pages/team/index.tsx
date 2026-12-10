@@ -9,10 +9,22 @@ import { Badge } from '../../components/ui/Badge'
 import { Input } from '../../components/ui/Input'
 import { RoleBadge } from '../../components/team/RoleBadge'
 import { TeamRole, InvitationStatus } from '../../types'
-import { Users, Plus, Search, Mail, UserCheck, UserX, RefreshCw, Shield, ChevronDown } from 'lucide-react'
+import {
+  Users,
+  Plus,
+  Search,
+  Mail,
+  UserCheck,
+  UserX,
+  KeyRound,
+  Link as LinkIcon,
+  Shield,
+  ChevronDown,
+} from 'lucide-react'
 import { notify, confirmAction } from '../../services/notifications'
 import { canManageTeam, canViewTeam, getAssignableRoles, getRoleDisplayName } from '../../lib/permissions'
 import { resolveActiveTeamId, useWorkspaceRole } from '../../hooks/useWorkspaceRole'
+import { ShareLinks, type ShareLink } from '../../components/team/ShareLinks'
 import { TeamWorkspaceSetup } from '../../components/team/TeamWorkspaceSetup'
 
 interface TeamMember {
@@ -49,6 +61,7 @@ export default function TeamPage() {
     teamId: string | null
     workspaces: { id: string; name: string; role?: string }[]
   } | null>(null)
+  const [shareLink, setShareLink] = useState<ShareLink | null>(null)
   const [workspaceError, setWorkspaceError] = useState(false)
 
   useEffect(() => {
@@ -129,21 +142,19 @@ export default function TeamPage() {
     }
   }
 
-  const handleResendInvite = async (memberId: string) => {
+  const handleGetLink = async (memberId: string) => {
     try {
-      const r = await fetch('/api/team/resend-invite', {
+      const r = await fetch('/api/team/member-link', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ memberId }),
       })
-      if (r.ok) {
-        notify.success('Invitation resent successfully')
-      } else {
-        const d = await r.json()
-        notify.error(d.error || 'Failed to resend invitation')
-      }
+      const data = await r.json()
+      if (!r.ok) return notify.error(data.error || 'Could not make a link')
+      setShareLink(data)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch {
-      notify.error('Failed to resend invitation')
+      notify.error('Could not make a link')
     }
   }
 
@@ -180,6 +191,8 @@ export default function TeamPage() {
           )
         }
       />
+
+      {shareLink && <ShareLinks links={[shareLink]} />}
 
       {workspaceError ? (
         <Card>
@@ -337,7 +350,7 @@ export default function TeamPage() {
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="text-sm font-medium text-slate-900 truncate">
-                              {member.user?.name || 'Pending'}
+                              {member.user?.name || member.user?.email || 'Pending'}
                             </p>
                             <p className="text-xs text-slate-500 truncate">{member.user?.email || 'No email'}</p>
                           </div>
@@ -383,13 +396,18 @@ export default function TeamPage() {
                       </div>
                       {canManage && (
                         <div className="flex flex-col gap-1 shrink-0">
-                          {member.status === 'PENDING' && (
+                          {canEditMember(member) && (
                             <button
-                              onClick={() => handleResendInvite(member.id)}
+                              onClick={() => handleGetLink(member.id)}
                               className="p-2 min-h-[36px] border border-slate-300 text-slate-600 rounded-lg hover:bg-slate-50"
-                              title="Resend"
+                              title={member.status === 'PENDING' ? 'Get invite link' : 'Get password reset link'}
+                              aria-label={member.status === 'PENDING' ? 'Get invite link' : 'Get password reset link'}
                             >
-                              <RefreshCw className="h-4 w-4" />
+                              {member.status === 'PENDING' ? (
+                                <LinkIcon className="h-4 w-4" />
+                              ) : (
+                                <KeyRound className="h-4 w-4" />
+                              )}
                             </button>
                           )}
                           {canEditMember(member) && (
@@ -432,7 +450,9 @@ export default function TeamPage() {
                                 </span>
                               </div>
                               <div className="ml-3">
-                                <p className="text-sm font-medium text-slate-900">{member.user?.name || 'Pending'}</p>
+                                <p className="text-sm font-medium text-slate-900">
+                                  {member.user?.name || member.user?.email || 'Pending'}
+                                </p>
                                 <p className="text-sm text-slate-500">{member.user?.email || 'No email'}</p>
                               </div>
                             </div>
@@ -484,13 +504,20 @@ export default function TeamPage() {
                           {canManage && (
                             <td className="py-4 px-4">
                               <div className="flex items-center justify-end gap-2">
-                                {member.status === 'PENDING' && (
+                                {canEditMember(member) && (
                                   <button
-                                    onClick={() => handleResendInvite(member.id)}
+                                    onClick={() => handleGetLink(member.id)}
                                     className="p-2 border border-slate-300 text-slate-600 rounded-lg hover:bg-slate-50"
-                                    title="Resend invitation"
+                                    title={member.status === 'PENDING' ? 'Get invite link' : 'Get password reset link'}
+                                    aria-label={
+                                      member.status === 'PENDING' ? 'Get invite link' : 'Get password reset link'
+                                    }
                                   >
-                                    <RefreshCw className="h-4 w-4" />
+                                    {member.status === 'PENDING' ? (
+                                      <LinkIcon className="h-4 w-4" />
+                                    ) : (
+                                      <KeyRound className="h-4 w-4" />
+                                    )}
                                   </button>
                                 )}
                                 {canEditMember(member) && (

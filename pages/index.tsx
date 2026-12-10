@@ -91,9 +91,7 @@ export default function HomePage() {
 
           <section className="bg-emerald-950 px-4 py-20 text-center text-white sm:px-6">
             <h2 className="text-3xl font-bold">Already invited to Fleetvera?</h2>
-            <p className="mx-auto mt-4 max-w-xl text-slate-300">
-              Use your email address to receive a one-time sign-in code.
-            </p>
+            <p className="mx-auto mt-4 max-w-xl text-slate-300">Sign in with your email and password.</p>
             <Link
               href="/auth/login"
               className="mt-8 inline-block rounded-xl bg-white px-6 py-3 font-semibold text-slate-950 hover:bg-slate-100"

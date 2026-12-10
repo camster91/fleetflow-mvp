@@ -1,5 +1,5 @@
 import { useRouter } from 'next/router'
-import { AlertCircle, XCircle, Mail, Shield, Lock } from 'lucide-react'
+import { AlertCircle, XCircle, Shield, Lock } from 'lucide-react'
 import Link from 'next/link'
 import { AuthLayout } from '../../components/layouts/AuthLayout'
 import { Button } from '../../components/ui/Button'
@@ -23,25 +23,18 @@ const errorMessages: Record<
     message: 'You do not have permission to access this resource.',
     icon: <Shield className="h-8 w-8 text-amber-600" />,
   },
-  Verification: {
-    title: 'Email Not Verified',
-    message: 'Please verify your email address before signing in. Check your inbox for the verification link.',
-    icon: <Mail className="h-8 w-8 text-amber-600" />,
-    action: 'Resend Verification Email',
-    actionHref: '/auth/login?resend=true',
-  },
   CredentialsSignin: {
     title: 'Invalid Credentials',
-    message: 'The email or one-time code is incorrect. Please try again.',
+    message: 'The email or password is incorrect. Please try again.',
     icon: <Lock className="h-8 w-8 text-red-600" />,
     action: 'Try Again',
     actionHref: '/auth/login',
   },
   AccountNotFound: {
     title: 'Account Not Found',
-    message: 'No account found with this email address. Please check your email or create a new account.',
+    message: 'No account found with this email address. Ask your team’s owner for an invitation.',
     icon: <AlertCircle className="h-8 w-8 text-amber-600" />,
-    action: 'Create Account',
+    action: 'Back to Login',
     actionHref: '/auth/login',
   },
   AccountLocked: {
@@ -51,40 +44,10 @@ const errorMessages: Record<
     action: 'Contact Support',
     actionHref: '/auth/login',
   },
-  OAuthSignin: {
-    title: 'OAuth Error',
-    message: 'Error signing in with the selected provider. Please try again or use a different method.',
-    icon: <AlertCircle className="h-8 w-8 text-red-600" />,
-  },
-  OAuthCallback: {
-    title: 'OAuth Callback Error',
-    message: 'Error processing OAuth callback. Please try again.',
-    icon: <AlertCircle className="h-8 w-8 text-red-600" />,
-  },
-  OAuthCreateAccount: {
-    title: 'Account Creation Failed',
-    message: 'Could not create an account using the selected provider. Please try a different method.',
-    icon: <AlertCircle className="h-8 w-8 text-red-600" />,
-  },
-  EmailCreateAccount: {
-    title: 'Registration Failed',
-    message: 'Could not create an account. Please try again with a different email.',
-    icon: <Mail className="h-8 w-8 text-red-600" />,
-  },
   Callback: {
     title: 'Callback Error',
     message: 'Error processing authentication callback. Please try again.',
     icon: <AlertCircle className="h-8 w-8 text-red-600" />,
-  },
-  OAuthAccountNotLinked: {
-    title: 'Account Not Linked',
-    message: 'This email is already associated with another account. Please sign in using your original method.',
-    icon: <AlertCircle className="h-8 w-8 text-amber-600" />,
-  },
-  EmailSignin: {
-    title: 'Email Error',
-    message: 'Error sending the email. Please try again.',
-    icon: <Mail className="h-8 w-8 text-red-600" />,
   },
 }
 

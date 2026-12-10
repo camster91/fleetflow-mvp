@@ -6,7 +6,6 @@ import { decryptSecret } from '../../../../lib/cryptoSecrets'
 import { assertSameOrigin } from '../../../../lib/apiAuth'
 import speakeasy from 'speakeasy'
 import bcrypt from 'bcryptjs'
-import { sendBackupCodesEmail } from '../../../../lib/email'
 
 const BACKUP_CODE_PATTERN = /^\d{4}-\d{4}-\d{4}$/
 const TOTP_STEP_SECONDS = 30
@@ -127,12 +126,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           })
         )
       )
-
-      try {
-        await sendBackupCodesEmail(user.email, user.name || 'there', backupCodes)
-      } catch (emailError) {
-        console.error('Failed to send backup codes email:', emailError)
-      }
 
       return res.status(200).json({
         message: 'Two-factor authentication enabled successfully',

@@ -1,55 +1,27 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
+import LoginPage from '../../pages/auth/login'
 
-const mockPush = jest.fn()
 const mockSignIn = jest.fn()
-jest.mock('next/router', () => ({ useRouter: () => ({ push: mockPush, query: {}, isReady: true }) }))
-jest.mock('@/lib/session', () => ({
-  sendCode: jest.fn().mockResolvedValue({}),
-  signIn: (...args: unknown[]) => mockSignIn(...args),
-}))
-jest.mock('react-hot-toast', () => ({ __esModule: true, default: { success: jest.fn(), error: jest.fn() } }))
-jest.mock('../../components/layouts/AuthLayout', () => ({
-  AuthLayout: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
-}))
-import LoginPage from '@/pages/auth/login'
+jest.mock('@/lib/session', () => ({ signIn: (...args: unknown[]) => mockSignIn(...args) }))
+jest.mock('next/router', () => ({ useRouter: () => ({ query: {} }) }))
 
-async function reachCodeStep() {
+function submit() {
   render(<LoginPage />)
-  fireEvent.change(screen.getByLabelText(/Email address/), { target: { value: 'driver@example.com' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Send Login Code' }))
-  await screen.findByLabelText('Login code digit 6')
+  fireEvent.change(screen.getByLabelText(/Email address/), { target: { value: 'a@example.test' } })
+  fireEvent.change(screen.getByLabelText(/Password/), { target: { value: 'a good long password' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 }
 
-beforeEach(() => {
-  jest.clearAllMocks()
-  mockSignIn.mockResolvedValue({ error: 'Invalid code' })
+test('shows why sign-in failed', async () => {
+  mockSignIn.mockResolvedValue({ error: 'Wrong email or password.' })
+  submit()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Wrong email or password.')
+  expect(mockSignIn).toHaveBeenCalledWith('credentials', { email: 'a@example.test', password: 'a good long password' })
 })
 
-test('keeps every digit when several arrive before a re-render (fast typing, code autofill)', async () => {
-  await reachCodeStep()
-  // Inside one act() React batches the updates, so each handler runs before the previous one renders.
-  act(() => {
-    ;['4', '8', '1', '5', '9', '2'].forEach((digit, index) =>
-      fireEvent.change(screen.getByLabelText(`Login code digit ${index + 1}`), { target: { value: digit } })
-    )
-  })
-  await waitFor(() =>
-    expect(mockSignIn).toHaveBeenCalledWith(
-      'credentials',
-      expect.objectContaining({ email: 'driver@example.com', code: '481592' })
-    )
-  )
-})
-
-test('does not pull focus back to the first digit once the user has started typing', async () => {
-  jest.useFakeTimers()
-  try {
-    await reachCodeStep()
-    fireEvent.change(screen.getByLabelText('Login code digit 1'), { target: { value: '4' } })
-    expect(screen.getByLabelText('Login code digit 2')).toHaveFocus()
-    act(() => jest.advanceTimersByTime(150))
-    expect(screen.getByLabelText('Login code digit 2')).toHaveFocus()
-  } finally {
-    jest.useRealTimers()
-  }
+test('asks for the authenticator code when two-factor is on', async () => {
+  mockSignIn.mockResolvedValue({ error: null, ok: true, requiresTwoFactor: true })
+  submit()
+  expect(await screen.findByLabelText(/Authenticator or backup code/)).toBeInTheDocument()
+  expect(screen.queryByLabelText(/Password/)).not.toBeInTheDocument()
 })
