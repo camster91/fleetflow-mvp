@@ -1,6 +1,6 @@
 import Head from 'next/head'
 import Link from 'next/link'
-import { BarChart3, ClipboardList, PackageCheck, Truck, Users, Wrench } from 'lucide-react'
+import { ClipboardList, PackageCheck, Truck, Users, Wrench } from 'lucide-react'
 import { Footer } from '../components/marketing/Footer'
 import { Navbar } from '../components/marketing/Navbar'
 
@@ -17,7 +17,7 @@ const features = [
   },
   {
     title: 'Maintenance scheduling',
-    description: 'Plan work, track estimated costs, and share a scoped task link when needed.',
+    description: 'Plan work, track estimated costs, and mark jobs done.',
     icon: Wrench,
   },
   {
@@ -26,11 +26,6 @@ const features = [
     icon: ClipboardList,
   },
   { title: 'Team workspaces', description: 'Invite teammates and control access with workspace roles.', icon: Users },
-  {
-    title: 'Reports and analytics',
-    description: 'Review fleet, delivery, and maintenance summaries and export CSV reports.',
-    icon: BarChart3,
-  },
 ]
 
 export default function HomePage() {
@@ -40,7 +35,7 @@ export default function HomePage() {
         <title>Fleetvera | Fleet operations, organized</title>
         <meta
           name="description"
-          content="Fleetvera keeps vehicles, deliveries, maintenance, clients, reports, and team access organized in one workspace."
+          content="Fleetvera keeps vehicles, deliveries, maintenance, clients, and team access organized in one workspace."
         />
       </Head>
       <div className="min-h-screen bg-white text-slate-900">
@@ -57,8 +52,7 @@ export default function HomePage() {
                 <br className="hidden sm:block" /> organized.
               </h1>
               <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-slate-600">
-                Fleetvera brings vehicle records, deliveries, maintenance, clients, reports, and team workspaces
-                together.
+                Fleetvera brings vehicle records, deliveries, maintenance, clients, and team workspaces together.
               </p>
               <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
                 <Link
@@ -66,12 +60,6 @@ export default function HomePage() {
                   className="rounded-xl bg-emerald-900 px-6 py-3 font-semibold text-white shadow-lg shadow-emerald-900/15 transition hover:bg-emerald-800"
                 >
                   Sign in
-                </Link>
-                <Link
-                  href="/pricing"
-                  className="rounded-xl border border-slate-300 px-6 py-3 font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  View pricing
                 </Link>
               </div>
               <p className="mt-4 text-sm text-slate-500">New workspaces are currently created by invitation.</p>

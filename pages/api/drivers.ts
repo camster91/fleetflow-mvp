@@ -14,11 +14,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!context.tenant.teamId) return res.status(200).json({ drivers: [] })
   const rows = await prisma.teamMember.findMany({
     where: { teamId: context.tenant.teamId, status: 'ACCEPTED', role: 'DRIVER', userId: { not: null } },
-    select: { user: { select: { id: true, name: true } } },
+    select: { user: { select: { id: true, name: true, email: true } } },
     orderBy: { user: { name: 'asc' } },
     take: 100,
   })
-  const users = rows.flatMap((row) => (row.user?.name?.trim() ? [{ id: row.user.id, name: row.user.name.trim() }] : []))
+  // A newly invited driver has no name until they set one, so show their email instead.
+  const users = rows.flatMap(({ user }) => (user ? [{ id: user.id, name: user.name?.trim() || user.email }] : []))
   const counts = new Map<string, number>()
   for (const user of users) counts.set(user.name, (counts.get(user.name) || 0) + 1)
   return res.status(200).json({

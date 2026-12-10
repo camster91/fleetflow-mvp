@@ -40,7 +40,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const emailAllowed = await rateLimitMiddleware(req, res, 'loginEmail', normalizedEmail)
   if (!emailAllowed) return
 
-  const user = await prisma.user.findUnique({ where: { email: normalizedEmail } })
+  let user = await prisma.user.findUnique({ where: { email: normalizedEmail } })
+  // A new site has no users. Only the address in ADMIN_EMAIL can become the first administrator,
+  // and it still has to enter the code sent to that inbox.
+  if (!user && normalizedEmail === process.env.ADMIN_EMAIL?.toLowerCase().trim()) {
+    user = await prisma.user.upsert({
+      where: { email: normalizedEmail },
+      create: { email: normalizedEmail, name: 'Admin', role: 'admin', onboardingCompleted: true },
+      update: {},
+    })
+  }
   if (!user || isAccountLocked(user)) {
     return genericResponse()
   }

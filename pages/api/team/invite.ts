@@ -1,6 +1,7 @@
 import { NextApiRequest, NextApiResponse } from 'next'
 import { getServerSession, authOptions } from '../../../lib/auth'
 import { prisma } from '../../../lib/prisma'
+import { runWrites } from '../../../lib/runWrites'
 import { sendTeamInvitationEmail } from '../../../lib/email'
 import { assertSameOrigin } from '../../../lib/apiAuth'
 import { parseBody, teamInviteSchema } from '../../../lib/validation'
@@ -67,12 +68,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const results: Array<{ email: string; status: string; invitationId?: string }> = []
     const errors: Array<{ email: string; error: string }> = []
 
-    // Serialize invitation provisioning per team. The advisory lock and all
-    // capacity reads/writes share one transaction, so concurrent requests
-    // cannot both reserve the same final seat.
-    await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${teamId}, 0))`
-
+    await runWrites(async (tx) => {
       const existingUsers = await tx.user.findMany({
         where: { email: { in: normalizedEmails } },
         select: { id: true, email: true },

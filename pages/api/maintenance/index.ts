@@ -1,5 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next'
 import { prisma } from '../../../lib/prisma'
+import { runWrites } from '../../../lib/runWrites'
 import { dbToMaintenanceTask, maintenanceTaskToDb, logActivity } from '../../../lib/fleet'
 import { parseBody, maintenanceCreateValuesSchema } from '../../../lib/validation'
 import { requireTenantContext, assertSameOrigin } from '../../../lib/apiAuth'
@@ -75,24 +76,23 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       ownerId: tenant.ownerId,
       teamId: tenant.teamId,
     }
-    const task = await prisma
-      .$transaction(async (tx) => {
-        const created = await tx.maintenanceTask.create({ data })
-        await logActivity(tx, {
-          userId,
-          teamId: tenant.teamId,
-          userName: session.user.name,
-          userRole: tenant.role,
-          action: 'created',
-          entityType: 'maintenance',
-          entityId: created.id,
-          entityName: created.title,
-          description: `Maintenance task "${created.title}" scheduled for ${created.vehicleName ?? 'unknown vehicle'}`,
-        })
-        await idempotency.store(tx, 201, dbToMaintenanceTask(created))
-        return created
+    const task = await runWrites(async (tx) => {
+      await idempotency.reserve(tx)
+      const created = await tx.maintenanceTask.create({ data })
+      await logActivity(tx, {
+        userId,
+        teamId: tenant.teamId,
+        userName: session.user.name,
+        userRole: tenant.role,
+        action: 'created',
+        entityType: 'maintenance',
+        entityId: created.id,
+        entityName: created.title,
+        description: `Maintenance task "${created.title}" scheduled for ${created.vehicleName ?? 'unknown vehicle'}`,
       })
-      .catch(idempotency.replayOnConflict)
+      await idempotency.store(tx, 201, dbToMaintenanceTask(created))
+      return created
+    }).catch(idempotency.replayOnConflict)
     if (!task) return
     return res.status(201).json(dbToMaintenanceTask(task))
   }

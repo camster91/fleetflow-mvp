@@ -4,7 +4,7 @@ import { proxy } from '@/proxy'
 jest.mock('jose', () => ({ jwtVerify: jest.fn() }))
 
 describe('public and protected route policy', () => {
-  it.each(['/', '/pricing', '/help', '/privacy-policy'])('allows anonymous access to %s', async (pathname) => {
+  it.each(['/'])('allows anonymous access to %s', async (pathname) => {
     const response = await proxy(new NextRequest(`https://fleet.example${pathname}`))
     expect(response.headers.get('x-middleware-next')).toBe('1')
   })
@@ -17,27 +17,17 @@ describe('public and protected route policy', () => {
 
   it.each([
     '/clients',
-    '/sop',
-    '/vending-machines',
     '/driver/delivery/1',
-    '/routes',
-    '/intelligence',
-    '/assistant',
-    '/ask',
+    '/vehicles',
+    '/deliveries',
+    '/maintenance',
+    '/team',
+    '/settings/security',
   ])('protects application surface %s', async (pathname) => {
     const response = await proxy(new NextRequest(`https://fleet.example${pathname}`))
     expect(response.status).toBe(307)
     expect(response.headers.get('location')).toContain('/auth/login?callbackUrl=')
   })
-
-  it.each(['/about', '/features', '/blog', '/changelog', '/status'])(
-    'retires unsupported public page %s',
-    async (pathname) => {
-      const response = await proxy(new NextRequest(`https://fleet.example${pathname}`))
-      expect(response.status).toBe(307)
-      expect(response.headers.get('location')).toBe('https://fleet.example/')
-    }
-  )
 })
 
 describe('session token claims', () => {

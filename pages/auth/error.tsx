@@ -42,14 +42,14 @@ const errorMessages: Record<
     message: 'No account found with this email address. Please check your email or create a new account.',
     icon: <AlertCircle className="h-8 w-8 text-amber-600" />,
     action: 'Create Account',
-    actionHref: '/auth/register',
+    actionHref: '/auth/login',
   },
   AccountLocked: {
     title: 'Account Locked',
     message: 'Your account has been temporarily locked due to too many failed login attempts. Please try again later.',
     icon: <Lock className="h-8 w-8 text-red-600" />,
     action: 'Contact Support',
-    actionHref: '/help',
+    actionHref: '/auth/login',
   },
   OAuthSignin: {
     title: 'OAuth Error',
@@ -124,7 +124,7 @@ export default function AuthErrorPage() {
 
         <p className="mt-6 text-xs text-slate-500">
           Need help?{' '}
-          <Link href="/help" className="text-blue-900 hover:underline">
+          <Link href="/auth/login" className="text-blue-900 hover:underline">
             Contact Support
           </Link>
         </p>

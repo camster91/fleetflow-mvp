@@ -34,7 +34,7 @@ export const dashboardContractSchema = z
     ]),
     dashboardRole: z.enum(['admin', 'dispatcher', 'maintenance', 'driver', 'viewer']),
     onboardingCompleted: z.boolean(),
-    decisions: z.array(z.string().trim().min(1).max(160)).length(3),
+    decisions: z.array(z.string().trim().min(1).max(160)).min(1).max(3),
     actions: z.array(action).max(3),
     sources: z.object({ vehicles: source, deliveries: source, maintenance: source }).strict(),
   })
@@ -58,7 +58,7 @@ export const dashboardContractSchema = z
         path: ['dashboardRole'],
         message: 'Dashboard role does not match canonical role',
       })
-    const expected = value.dashboardRole === 'viewer' ? 0 : 3
-    if (value.actions.length !== expected)
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['actions'], message: `Expected ${expected} actions` })
+    const viewer = value.dashboardRole === 'viewer'
+    if (viewer !== (value.actions.length === 0))
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['actions'], message: 'Only viewers have no actions' })
   })

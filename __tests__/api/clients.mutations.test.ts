@@ -72,14 +72,14 @@ describe('client mutation security and integrity', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled()
   })
 
-  it('keeps client changes and audit records in the same transaction', () => {
+  it('keeps client changes and audit records together', () => {
     const collection = normalizeSource(readFileSync(join(process.cwd(), 'pages/api/clients/index.ts'), 'utf8'))
     const item = normalizeSource(readFileSync(join(process.cwd(), 'pages/api/clients/[id].ts'), 'utf8'))
 
-    expect(collection).toContain('const client = await prisma.$transaction(async (tx) => {')
+    expect(collection).toContain('const client = await runWrites(async (tx) => {')
     expect(collection).toContain('const created = await tx.client.create({ data })')
     expect(collection).toContain('await logActivity(tx, {')
-    expect(item).toContain('const client = await prisma.$transaction(async (tx) => {')
+    expect(item).toContain('const client = await runWrites(async (tx) => {')
     expect(item).toContain('const result = await tx.client.updateMany(')
     expect(item).toContain('await tx.client.deleteMany({ where: scopedWhere })')
     expect(item.match(/await logActivity\(tx, \{/g)).toHaveLength(2)

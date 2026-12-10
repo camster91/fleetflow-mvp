@@ -14,12 +14,13 @@ describe('/api/drivers', () => {
       { user: { id: 'driver-111111', name: 'Alex' } },
       { user: { id: 'driver-222222', name: 'Alex' } },
       { user: { id: 'driver-333333', name: 'Sam' } },
+      { user: { id: 'driver-444444', name: null, email: 'new@example.test' } },
     ])
     const { req, res } = createMocks({ method: 'GET' })
     await handler(req, res)
     expect(findMany).toHaveBeenCalledWith({
       where: { teamId: 'team-a', status: 'ACCEPTED', role: 'DRIVER', userId: { not: null } },
-      select: { user: { select: { id: true, name: true } } },
+      select: { user: { select: { id: true, name: true, email: true } } },
       orderBy: { user: { name: 'asc' } },
       take: 100,
     })
@@ -28,6 +29,7 @@ describe('/api/drivers', () => {
         { id: 'driver-111111', name: 'Alex', label: 'Alex · 111111' },
         { id: 'driver-222222', name: 'Alex', label: 'Alex · 222222' },
         { id: 'driver-333333', name: 'Sam', label: 'Sam' },
+        { id: 'driver-444444', name: 'new@example.test', label: 'new@example.test' },
       ],
     })
   })

@@ -6,12 +6,9 @@ import { prisma } from './prisma'
 /**
  * Optional `Idempotency-Key` support for create endpoints.
  *
- * A client that retries the same submit sends the same key. The first
- * successful (2xx) response is stored in the same transaction as the created
- * row, so a retry replays that response instead of creating a duplicate. The
- * unique (scope, key) index makes a concurrent duplicate fail its insert and
- * roll back its create; that request then replays the winner's response.
- * Requests without the header behave exactly as before.
+ * A client that retries the same submit sends the same key. The key is claimed (unique on scope + key)
+ * before the row is created, so a concurrent duplicate never writes, and the 2xx response is stored
+ * afterwards so a retry replays it. Requests without the header behave exactly as before.
  */
 
 export const IDEMPOTENCY_HEADER = 'idempotency-key'
@@ -30,8 +27,10 @@ export interface IdempotencyScope {
 export interface IdempotentRequest {
   /** False when the response was already sent (invalid key, replay or conflict). */
   proceed: boolean
+  /** Claims the key. Call before the create, so a concurrent duplicate stops before writing. */
+  reserve(tx: Db): Promise<void>
   /** Stores a 2xx response for replay. Call inside the create transaction. No-op without a key. */
-  store(tx: Prisma.TransactionClient, statusCode: number, body: unknown): Promise<void>
+  store(tx: Db, statusCode: number, body: unknown): Promise<void>
   /**
    * `.catch` handler for the create transaction: when a concurrent request with
    * the same key won the race, replays its response and resolves to null.
@@ -39,6 +38,12 @@ export interface IdempotentRequest {
    */
   replayOnConflict(error: unknown): Promise<null>
 }
+
+type Db = Pick<Prisma.TransactionClient, 'idempotencyKey'>
+
+/** statusCode of a claimed key whose create has not finished. */
+const IN_PROGRESS = 0
+const RESERVATION_TTL_MS = 60 * 1000
 
 type StoredKey = {
   userId: string
@@ -79,6 +84,7 @@ function isUniqueViolation(error: unknown): boolean {
 
 const noop: IdempotentRequest = {
   proceed: true,
+  reserve: async () => undefined,
   store: async () => undefined,
   replayOnConflict: async (error: unknown) => {
     throw error
@@ -112,6 +118,10 @@ export async function beginIdempotentRequest(
       res.status(422).json({ error: 'Idempotency-Key was already used for a different request' })
       return true
     }
+    if (stored.statusCode === IN_PROGRESS) {
+      res.status(409).json({ error: 'That is still being saved. Please try again in a moment.' })
+      return true
+    }
     res.setHeader(IDEMPOTENCY_REPLAYED_HEADER, 'true')
     res.status(stored.statusCode).json(stored.responseBody)
     return true
@@ -126,10 +136,10 @@ export async function beginIdempotentRequest(
   // An expired key that the retention cron has not yet removed may be reused.
   if (existing) await prisma.idempotencyKey.deleteMany({ where: { scope, key, expiresAt: { lte: now } } })
 
+  let reserved = false
   return {
     proceed: true,
-    async store(tx, statusCode, body) {
-      if (statusCode < 200 || statusCode >= 300) return
+    async reserve(tx) {
       const createdAt = new Date()
       await tx.idempotencyKey.create({
         data: {
@@ -138,16 +148,31 @@ export async function beginIdempotentRequest(
           userId: options.userId,
           route: options.route,
           requestHash,
+          statusCode: IN_PROGRESS,
+          responseBody: {},
+          createdAt,
+          expiresAt: new Date(createdAt.getTime() + RESERVATION_TTL_MS),
+        },
+      })
+      reserved = true
+    },
+    async store(tx, statusCode, body) {
+      if (statusCode < 200 || statusCode >= 300) return
+      await tx.idempotencyKey.update({
+        where,
+        data: {
           statusCode,
           // Round-trip through JSON so the replay matches what res.json() sends.
           responseBody: JSON.parse(JSON.stringify(body ?? null)) as Prisma.InputJsonValue,
-          createdAt,
-          expiresAt: new Date(createdAt.getTime() + IDEMPOTENCY_TTL_MS),
+          expiresAt: new Date(Date.now() + IDEMPOTENCY_TTL_MS),
         },
       })
     },
     async replayOnConflict(error) {
-      if (isUniqueViolation(error)) {
+      if (reserved) {
+        // The create failed after claiming the key; let a retry through.
+        await prisma.idempotencyKey.deleteMany({ where: { scope, key, statusCode: IN_PROGRESS } })
+      } else if (isUniqueViolation(error)) {
         const winner = await prisma.idempotencyKey.findUnique({ where })
         if (winner && respondFrom(winner)) return null
       }

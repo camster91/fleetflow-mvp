@@ -2,8 +2,7 @@ import { createMocks } from 'node-mocks-http'
 
 const SAME_ORIGIN = { host: 'app.test', origin: 'http://app.test' }
 const mockTx = {
-  $executeRaw: jest.fn(),
-  team: { count: jest.fn(), create: jest.fn() },
+  team: { findFirst: jest.fn(), create: jest.fn() },
   auditLog: { create: jest.fn() },
 }
 
@@ -29,7 +28,7 @@ describe('POST /api/team/create', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     ;(getServerSession as jest.Mock).mockResolvedValue({ user: { id: 'u1', name: 'Pat' } })
-    mockTx.team.count.mockResolvedValue(0)
+    mockTx.team.findFirst.mockResolvedValue(null)
     mockTx.team.create.mockResolvedValue({ id: 'team-new', name: 'Northside' })
     ;(movePersonalWorkspaceIntoTeam as jest.Mock).mockResolvedValue({ vehicle: 2 })
   })
@@ -62,12 +61,11 @@ describe('POST /api/team/create', () => {
   it('creates a team owned by the caller, audits it and makes it the active workspace', async () => {
     const res = await call({ name: '  Northside  ' })
     expect(res._getStatusCode()).toBe(201)
-    expect(mockTx.$executeRaw).toHaveBeenCalled()
     expect(mockTx.team.create).toHaveBeenCalledWith({
       data: { name: 'Northside', ownerId: 'u1' },
       select: { id: true, name: true },
     })
-    // The personal workspace's records move into the team in the same transaction.
+    // The personal workspace's records move into the team too.
     expect(movePersonalWorkspaceIntoTeam).toHaveBeenCalledWith(mockTx, 'u1', 'team-new')
     expect(mockTx.auditLog.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
@@ -83,7 +81,7 @@ describe('POST /api/team/create', () => {
   })
 
   it('allows one owned team during the beta', async () => {
-    mockTx.team.count.mockResolvedValue(1)
+    mockTx.team.findFirst.mockResolvedValue({ id: 'team-old' })
     const res = await call({ name: 'Second team' })
     expect(res._getStatusCode()).toBe(409)
     expect(mockTx.team.create).not.toHaveBeenCalled()

@@ -1,15 +1,6 @@
-// Email service using Mailgun
-import formData from 'form-data'
-import Mailgun from 'mailgun.js'
-import { configuredMailgun } from '@/lib/emailConfig'
-import { captureEmail, e2eEmailCaptureDir } from '@/lib/emailCapture'
-
-const mailgun = new Mailgun(formData)
-
-// Initialize Mailgun with API key
-const apiKey = process.env.MAILGUN_API_KEY
-const domain = process.env.MAILGUN_DOMAIN
+// Email service using Mailgun's HTTP API
 const baseUrl = process.env.MAILGUN_BASE_URL || 'https://api.mailgun.net/v3'
+const domain = process.env.MAILGUN_DOMAIN
 
 const FROM_EMAIL = process.env.FROM_EMAIL || 'Fleetvera <notifications@fleetflow.ashbi.ca>'
 
@@ -48,12 +39,6 @@ function safeEmailSubject(value: string): string {
   return value.replace(/[\r\n]+/g, ' ').trim()
 }
 
-export interface EmailAttachment {
-  filename: string
-  data: Buffer | string
-  contentType?: string
-}
-
 export interface DeliveryMetadata {
   correlationId?: string
 }
@@ -64,7 +49,6 @@ export interface SendEmailOptions {
   html: string
   text?: string
   from?: string
-  attachments?: EmailAttachment[]
   cc?: string | string[]
   bcc?: string | string[]
   replyTo?: string
@@ -83,40 +67,6 @@ export interface EmailResult {
     | 'provider_rejected'
     | 'delivery_exception'
     | 'delivery_timeout'
-}
-
-export type EmailReadiness = { ready: boolean; errors: string[] }
-
-/** Validate production delivery configuration without breaking dev/test builds. */
-export function validateEmailReadiness(env: NodeJS.ProcessEnv = process.env): EmailReadiness {
-  const errors: string[] = []
-  const configuredDomain = env.MAILGUN_DOMAIN?.trim()
-  const verifiedDomain = env.MAILGUN_VERIFIED_DOMAIN?.trim()
-  const sender = env.FROM_EMAIL?.trim()
-  const applicationUrl = (env.NEXTAUTH_URL || env.NEXT_PUBLIC_APP_URL)?.trim()
-
-  if (!env.MAILGUN_API_KEY?.trim()) errors.push('MAILGUN_API_KEY is missing')
-  if (!configuredDomain) errors.push('MAILGUN_DOMAIN is missing')
-  if (!verifiedDomain) errors.push('MAILGUN_VERIFIED_DOMAIN is missing')
-  if (configuredDomain && verifiedDomain && configuredDomain !== verifiedDomain) {
-    errors.push('MAILGUN_DOMAIN does not match MAILGUN_VERIFIED_DOMAIN')
-  }
-  if (!sender || !/^[^<>\s]+@[^<>\s]+\.[^<>\s]+$|^.+ <[^<>\s]+@[^<>\s]+\.[^<>\s]+>$/.test(sender)) {
-    errors.push('FROM_EMAIL must contain a valid sender address')
-  } else if (configuredDomain) {
-    const address = sender.match(/<([^>]+)>$/)?.[1] || sender
-    const senderDomain = address.split('@')[1]?.toLowerCase()
-    if (senderDomain !== configuredDomain.toLowerCase()) {
-      errors.push('FROM_EMAIL must use the configured sending domain')
-    }
-  }
-  if (!applicationUrl) {
-    errors.push('NEXTAUTH_URL or NEXT_PUBLIC_APP_URL is missing')
-  } else if (!getEmailAppUrl(env)) {
-    errors.push('Production application URL must be a canonical HTTPS origin')
-  }
-
-  return { ready: errors.length === 0, errors }
 }
 
 // Base email template with brand styling
@@ -221,11 +171,6 @@ function getBaseEmailTemplate(content: string): string {
     </div>
     <div class="footer">
       <p>&copy; ${new Date().getFullYear()} ${APP_NAME}. All rights reserved.</p>
-      <p>
-        <a href="${APP_URL}/privacy">Privacy Policy</a> |
-        <a href="${APP_URL}/terms">Terms of Service</a> |
-        <a href="${APP_URL}/support">Support</a>
-      </p>
       <p style="margin-top: 16px; color: #94a3b8;">
         This email was sent from ${APP_URL}
       </p>
@@ -242,61 +187,50 @@ export async function sendEmail({
   html,
   text = '',
   from = FROM_EMAIL,
-  attachments,
   cc,
   bcc,
   replyTo,
   metadata,
 }: SendEmailOptions): Promise<EmailResult> {
   try {
-    // Test-only capture for the local Playwright server; never active on an HTTPS deployment (lib/emailCapture.ts).
-    const captureDir = e2eEmailCaptureDir()
-    if (captureDir) {
-      const captured = await captureEmail(captureDir, { to, subject, text, html })
-      return { success: true, messageId: captured.messageId }
-    }
     if (process.env.NODE_ENV === 'production' && !CONFIGURED_APP_URL) {
       return { success: false, errorCode: 'configuration_error', error: 'configuration_error' }
     }
-    const stored = await configuredMailgun()
-    // If Mailgun is not configured, behavior depends on environment:
-    //   - dev (NODE_ENV !== 'production'): log the email, return success
-    //     so local testing works without real Mailgun credentials.
-    //   - production: THROW so the misconfig is visible (caller logs the
-    //     error, alerting the operator). Silently returning success in
-    //     prod means transactional emails (notifications, invites, etc.)
-    //     disappear without anyone noticing.
-    if (!stored) {
+    const apiKey = process.env.MAILGUN_API_KEY
+    // In development, a missing key just skips sending. In production it is reported as an error.
+    if (!apiKey || !domain) {
       if (process.env.NODE_ENV !== 'production') {
         console.info({
           event: 'email.delivery.skipped',
           provider: 'mailgun',
           recipientCount: Array.isArray(to) ? to.length : 1,
-          hasAttachments: Boolean(attachments?.length),
           correlationId: metadata?.correlationId,
         })
         return { success: true }
       }
-      throw new Error(
-        'MAILGUN_API_KEY and MAILGUN_DOMAIN must be set in production. ' +
-          'Emails are silently dropped without these. Set them in Coolify ' +
-          '→ fleetflow-pro → Environment Variables and restart.'
-      )
+      throw new Error('MAILGUN_API_KEY and MAILGUN_DOMAIN must be set')
     }
 
-    const client = mailgun.client({ username: 'api', key: stored.apiKey, url: baseUrl.replace('/v3', '') })
-    const result = await client.messages.create(stored.domain, {
-      from: from === FROM_EMAIL ? stored.fromEmail : from,
-      to,
-      cc,
-      bcc,
-      subject,
-      html,
-      text,
-      'h:Reply-To': replyTo,
-      attachment: attachments,
-      'v:correlation-id': metadata?.correlationId,
-    } as Parameters<typeof client.messages.create>[1])
+    const form = new FormData()
+    const append = (name: string, value?: string | string[]) => {
+      for (const item of Array.isArray(value) ? value : value ? [value] : []) form.append(name, item)
+    }
+    append('from', from)
+    append('to', to)
+    append('cc', cc)
+    append('bcc', bcc)
+    append('subject', subject)
+    append('html', html)
+    append('text', text)
+    append('h:Reply-To', replyTo)
+    append('v:correlation-id', metadata?.correlationId)
+    const response = await fetch(`${baseUrl}/${domain}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Basic ${btoa(`api:${apiKey}`)}` },
+      body: form,
+    })
+    if (!response.ok) throw Object.assign(new Error('Mailgun rejected the message'), { status: response.status })
+    const result = (await response.json()) as { id?: string }
 
     return { success: true, messageId: result.id }
   } catch (error: unknown) {
@@ -316,256 +250,6 @@ export async function sendEmail({
               : 'delivery_exception'
     return { success: false, errorCode, error: errorCode }
   }
-}
-
-// Send verification email
-export async function sendVerificationEmail(
-  email: string,
-  name: string,
-  token: string
-): Promise<{ success: boolean; error?: string }> {
-  const verificationUrl = `${APP_URL}/auth/verify-email/${token}`
-  const safeName = escapeHtml(name || 'there')
-
-  const html = getBaseEmailTemplate(`
-    <h2 style="margin-top: 0; color: #1e293b;">Verify Your Email Address</h2>
-    <p>Hi ${safeName},</p>
-    <p>Welcome to ${APP_NAME}! Please verify your email address to complete your registration and start managing your fleet.</p>
-    
-    <div style="text-align: center; margin: 32px 0;">
-      <a href="${verificationUrl}" class="button">Verify Email Address</a>
-    </div>
-    
-    <div class="info-box">
-      <p style="margin: 0;"><strong>Or copy and paste this link:</strong></p>
-      <p style="margin: 8px 0 0 0; word-break: break-all;">
-        <a href="${verificationUrl}" style="color: #1e40af;">${verificationUrl}</a>
-      </p>
-    </div>
-    
-    <div class="warning">
-      <strong>Important:</strong> This verification link will expire in 24 hours.
-    </div>
-    
-    <p style="color: #64748b; font-size: 14px;">
-      If you didn't create an account with ${APP_NAME}, please ignore this email.
-    </p>
-  `)
-
-  const text = `
-Verify Your Email Address
-
-Hi ${name || 'there'},
-
-Welcome to ${APP_NAME}! Please verify your email address to complete your registration.
-
-Click the link below to verify your email:
-${verificationUrl}
-
-This verification link will expire in 24 hours.
-
-If you didn't create an account with ${APP_NAME}, please ignore this email.
-
----
-${APP_NAME}
-${APP_URL}
-  `.trim()
-
-  return sendEmail({
-    to: email,
-    subject: `Verify your email address - ${APP_NAME}`,
-    html,
-    text,
-  })
-}
-
-// Send password reset email
-export async function sendPasswordResetEmail(
-  email: string,
-  name: string,
-  token: string
-): Promise<{ success: boolean; error?: string }> {
-  const resetUrl = `${APP_URL}/auth/reset-password/${token}`
-  const safeName = escapeHtml(name || 'there')
-
-  const html = getBaseEmailTemplate(`
-    <h2 style="margin-top: 0; color: #1e293b;">Password Reset Request</h2>
-    <p>Hi ${safeName},</p>
-    <p>We received a request to reset your password for your ${APP_NAME} account. Click the button below to set a new password:</p>
-    
-    <div style="text-align: center; margin: 32px 0;">
-      <a href="${resetUrl}" class="button">Reset Password</a>
-    </div>
-    
-    <div class="info-box">
-      <p style="margin: 0;"><strong>Or copy and paste this link:</strong></p>
-      <p style="margin: 8px 0 0 0; word-break: break-all;">
-        <a href="${resetUrl}" style="color: #1e40af;">${resetUrl}</a>
-      </p>
-    </div>
-    
-    <div class="warning">
-      <strong>Security Notice:</strong> This password reset link will expire in 1 hour for your security.
-    </div>
-    
-    <p style="color: #64748b; font-size: 14px;">
-      If you didn't request a password reset, please ignore this email or contact our support team if you have concerns.
-    </p>
-  `)
-
-  const text = `
-Password Reset Request
-
-Hi ${name || 'there'},
-
-We received a request to reset your password for your ${APP_NAME} account.
-
-Click the link below to set a new password:
-${resetUrl}
-
-This password reset link will expire in 1 hour for your security.
-
-If you didn't request a password reset, please ignore this email or contact our support team.
-
----
-${APP_NAME}
-${APP_URL}
-  `.trim()
-
-  return sendEmail({
-    to: email,
-    subject: `Password reset request - ${APP_NAME}`,
-    html,
-    text,
-  })
-}
-
-// Send welcome email after verification
-export async function sendWelcomeEmail(
-  email: string,
-  name: string,
-  loginUrl: string = `${APP_URL}/auth/login`
-): Promise<{ success: boolean; error?: string }> {
-  const dashboardUrl = `${APP_URL}/dashboard`
-  const safeName = escapeHtml(name || 'there')
-
-  const html = getBaseEmailTemplate(`
-    <h2 style="margin-top: 0; color: #1e293b;">Welcome to ${APP_NAME}!</h2>
-    <p>Hi ${safeName},</p>
-    <p>Your email has been verified and your account is now active. We're excited to help you streamline your fleet operations!</p>
-    
-    <div style="text-align: center; margin: 32px 0;">
-      <a href="${dashboardUrl}" class="button">Go to Dashboard</a>
-    </div>
-    
-    <div class="info-box">
-      <h3 style="margin-top: 0; color: #1e40af;">Getting Started</h3>
-      <ul style="margin: 0; padding-left: 20px;">
-        <li>Add your vehicles to the fleet</li>
-        <li>Set up your drivers and team members</li>
-        <li>Create your first delivery route</li>
-        <li>Explore our analytics and reporting tools</li>
-      </ul>
-    </div>
-    
-    <p>Need help getting started? Check out our <a href="${APP_URL}/docs" style="color: #1e40af;">documentation</a> or contact our <a href="${APP_URL}/support" style="color: #1e40af;">support team</a>.</p>
-    
-    <p style="color: #64748b; font-size: 14px;">
-      If you have any questions, feel free to reply to this email or contact us through our support portal.
-    </p>
-  `)
-
-  const text = `
-Welcome to ${APP_NAME}!
-
-Hi ${name || 'there'},
-
-Your email has been verified and your account is now active. We're excited to help you streamline your fleet operations!
-
-Get Started: ${dashboardUrl}
-
-Quick Start Guide:
-- Add your vehicles to the fleet
-- Set up your drivers and team members
-- Create your first delivery route
-- Explore our analytics and reporting tools
-
-Need help? Visit our documentation: ${APP_URL}/docs
-
-If you have any questions, contact our support team: ${APP_URL}/support
-
----
-${APP_NAME}
-${APP_URL}
-  `.trim()
-
-  return sendEmail({
-    to: email,
-    subject: `Welcome to ${APP_NAME}!`,
-    html,
-    text,
-  })
-}
-
-// Send 2FA backup codes email
-export async function sendBackupCodesEmail(
-  email: string,
-  name: string,
-  backupCodes: string[]
-): Promise<{ success: boolean; error?: string }> {
-  const safeName = escapeHtml(name || 'there')
-  const codesHtml = backupCodes
-    .map(
-      (code) =>
-        `<code class="code" style="display: inline-block; margin: 4px; padding: 8px 12px; font-size: 16px;">${escapeHtml(code)}</code>`
-    )
-    .join('')
-
-  const codesText = backupCodes.join('\n')
-
-  const html = getBaseEmailTemplate(`
-    <h2 style="margin-top: 0; color: #1e293b;">Two-Factor Authentication Backup Codes</h2>
-    <p>Hi ${safeName},</p>
-    <p>You've enabled two-factor authentication on your ${APP_NAME} account. Here are your backup codes:</p>
-    
-    <div class="info-box" style="text-align: center;">
-      ${codesHtml}
-    </div>
-    
-    <div class="warning">
-      <strong>Important:</strong> Save these codes in a secure location. Each code can only be used once. If you lose access to your authenticator app, you'll need these codes to sign in.
-    </div>
-    
-    <p style="color: #64748b; font-size: 14px;">
-      These codes were generated when you set up 2FA. If you didn't enable 2FA or believe your account has been compromised, please contact support immediately.
-    </p>
-  `)
-
-  const text = `
-Two-Factor Authentication Backup Codes
-
-Hi ${name || 'there'},
-
-You've enabled two-factor authentication on your ${APP_NAME} account. Here are your backup codes:
-
-${codesText}
-
-IMPORTANT: Save these codes in a secure location. Each code can only be used once. 
-If you lose access to your authenticator app, you'll need these codes to sign in.
-
-If you didn't enable 2FA or believe your account has been compromised, please contact support immediately.
-
----
-${APP_NAME}
-${APP_URL}
-  `.trim()
-
-  return sendEmail({
-    to: email,
-    subject: `Your 2FA Backup Codes - ${APP_NAME}`,
-    html,
-    text,
-  })
 }
 
 // Send security alert email
@@ -669,51 +353,53 @@ ${APP_URL}
   })
 }
 
-// Send account locked notification
-export async function sendAccountLockedEmail(
+// Send magic login code email
+export async function sendBackupCodesEmail(
   email: string,
   name: string,
-  lockDuration: string
+  backupCodes: string[]
 ): Promise<{ success: boolean; error?: string }> {
-  const supportUrl = `${APP_URL}/support`
   const safeName = escapeHtml(name || 'there')
-  const safeLockDuration = escapeHtml(lockDuration)
+  const codesHtml = backupCodes
+    .map(
+      (code) =>
+        `<code class="code" style="display: inline-block; margin: 4px; padding: 8px 12px; font-size: 16px;">${escapeHtml(code)}</code>`
+    )
+    .join('')
+
+  const codesText = backupCodes.join('\n')
 
   const html = getBaseEmailTemplate(`
-    <h2 style="margin-top: 0; color: #1e293b;">Account Temporarily Locked</h2>
+    <h2 style="margin-top: 0; color: #1e293b;">Two-Factor Authentication Backup Codes</h2>
     <p>Hi ${safeName},</p>
-    <p>Your ${APP_NAME} account has been temporarily locked due to multiple failed sign-in attempts.</p>
+    <p>You've enabled two-factor authentication on your ${APP_NAME} account. Here are your backup codes:</p>
     
-    <div class="info-box">
-      <p style="margin: 0;"><strong>Lock Duration:</strong> ${safeLockDuration}</p>
-      <p style="margin: 8px 0 0 0;">You can try signing in again after this period.</p>
+    <div class="info-box" style="text-align: center;">
+      ${codesHtml}
     </div>
     
     <div class="warning">
-      <strong>Didn't attempt to sign in?</strong> Someone may be trying to access your account. We recommend changing your password once your account is unlocked.
+      <strong>Important:</strong> Save these codes in a secure location. Each code can only be used once. If you lose access to your authenticator app, you'll need these codes to sign in.
     </div>
     
-    <p>If you need immediate assistance or believe this was done in error, please contact our support team.</p>
-    
-    <div style="text-align: center; margin: 32px 0;">
-      <a href="${supportUrl}" class="button">Contact Support</a>
-    </div>
+    <p style="color: #64748b; font-size: 14px;">
+      These codes were generated when you set up 2FA. If you didn't enable 2FA or believe your account has been compromised, please contact support immediately.
+    </p>
   `)
 
   const text = `
-Account Temporarily Locked
+Two-Factor Authentication Backup Codes
 
 Hi ${name || 'there'},
 
-Your ${APP_NAME} account has been temporarily locked due to multiple failed sign-in attempts.
+You've enabled two-factor authentication on your ${APP_NAME} account. Here are your backup codes:
 
-Lock Duration: ${lockDuration}
-You can try signing in again after this period.
+${codesText}
 
-Didn't attempt to sign in? Someone may be trying to access your account. 
-We recommend changing your password once your account is unlocked.
+IMPORTANT: Save these codes in a secure location. Each code can only be used once. 
+If you lose access to your authenticator app, you'll need these codes to sign in.
 
-Need help? Contact our support team: ${supportUrl}
+If you didn't enable 2FA or believe your account has been compromised, please contact support immediately.
 
 ---
 ${APP_NAME}
@@ -722,13 +408,12 @@ ${APP_URL}
 
   return sendEmail({
     to: email,
-    subject: `Account Locked - ${APP_NAME}`,
+    subject: `Your 2FA Backup Codes - ${APP_NAME}`,
     html,
     text,
   })
 }
 
-// Send magic login code email
 export async function sendLoginCodeEmail(
   email: string,
   name: string,
@@ -782,90 +467,10 @@ ${APP_URL}
   })
 }
 
-/** A platform admin created an account for a new customer: tell them how to sign in. */
-export async function sendAccountInvitationEmail(
-  email: string,
-  invitedByName: string
-): Promise<{ success: boolean; error?: string }> {
-  const loginUrl = `${APP_URL}/auth/login`
-  const safeAppName = escapeHtml(APP_NAME)
-  const safeInviterName = escapeHtml(invitedByName)
-  const safeEmail = escapeHtml(email)
-
-  const html = getBaseEmailTemplate(`
-    <h2 style="margin-top: 0; color: #1e293b;">Your ${safeAppName} account is ready</h2>
-    <p>Hi there,</p>
-    <p><strong>${safeInviterName}</strong> created a ${safeAppName} account for <strong>${safeEmail}</strong> so you can organize your fleet's vehicles, deliveries, maintenance and team in one place.</p>
-
-    <div style="text-align: center; margin: 32px 0;">
-      <a href="${loginUrl}" class="button">Sign in to ${safeAppName}</a>
-    </div>
-
-    <p>Sign in with this email address. We'll send you a one-time code, so there is no password to remember. From there you can set up your workspace and invite your team.</p>
-
-    <p style="color: #64748b; font-size: 14px;">
-      If you weren't expecting this, you can safely ignore this email.
-    </p>
-  `)
-
-  const text = `
-Your ${APP_NAME} account is ready
-
-Hi there,
-
-${invitedByName} created a ${APP_NAME} account for ${email} so you can organize your fleet's vehicles, deliveries, maintenance and team in one place.
-
-Sign in with this email address (we'll send you a one-time code):
-${loginUrl}
-
-If you weren't expecting this, you can safely ignore this email.
-
----
-${APP_NAME}
-${APP_URL}
-  `.trim()
-
-  return sendEmail({
-    to: email,
-    subject: safeEmailSubject(`Your ${APP_NAME} account is ready`),
-    html,
-    text,
-  })
-}
-
 /**
  * Operations alert for the address set in /admin/settings. `facts` must be content-free (route
  * templates, job names, error class names): never request bodies, error messages or customer data.
  */
-export async function sendOpsAlertEmail(
-  to: string,
-  title: string,
-  facts: Array<[string, string]>
-): Promise<{ success: boolean; error?: string }> {
-  const rows = facts
-    .map(
-      ([label, value]) =>
-        `<tr><td style="padding: 4px 12px 4px 0; color: #64748b;">${escapeHtml(label)}</td><td style="padding: 4px 0;"><span class="code">${escapeHtml(value)}</span></td></tr>`
-    )
-    .join('')
-  const launchUrl = `${APP_URL}/admin/launch`
-  const html = getBaseEmailTemplate(`
-    <h2 style="margin-top: 0; color: #1e293b;">${escapeHtml(title)}</h2>
-    <table style="border-collapse: collapse; font-size: 14px;">${rows}</table>
-    <p>Check the server logs and Sentry for details. Repeats of this alert are held back for 30 minutes.</p>
-    <div style="text-align: center; margin: 24px 0;">
-      <a href="${launchUrl}" class="button">Open launch readiness</a>
-    </div>
-  `)
-  const text = `${title}
-
-${facts.map(([label, value]) => `${label}: ${value}`).join('\n')}
-
-Check the server logs and Sentry for details. Repeats of this alert are held back for 30 minutes.
-${launchUrl}`
-  return sendEmail({ to, subject: safeEmailSubject(`[${APP_NAME} alert] ${title}`), html, text })
-}
-
 // Re-export for convenience
 export async function sendTeamInvitationEmail(
   email: string,
@@ -922,58 +527,6 @@ ${APP_URL}
   return sendEmail({
     to: email,
     subject: safeEmailSubject(`${invitedByName} invited you to ${teamName} on ${APP_NAME}`),
-    html,
-    text,
-  })
-}
-
-/** Lapsed-workspace deletion notice (#150), sent 30 and 7 days before deletion. */
-export async function sendWorkspaceDeletionWarningEmail(
-  to: string,
-  workspaceName: string,
-  deletionDate: Date
-): Promise<EmailResult> {
-  const billingUrl = `${APP_URL}/billing`
-  const exportUrl = `${APP_URL}/reports`
-  const date = deletionDate.toLocaleDateString('en-CA', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    timeZone: 'UTC',
-  })
-  const safeWorkspace = escapeHtml(workspaceName)
-  const safeAppName = escapeHtml(APP_NAME)
-
-  const html = getBaseEmailTemplate(`
-    <h2 style="margin-top: 0; color: #1e293b;">Your ${safeAppName} data will be deleted on ${escapeHtml(date)}</h2>
-    <p>${safeWorkspace} has been read-only because its subscription is not active.</p>
-    <p>Unless it is reactivated, all of its fleet data (vehicles, deliveries, maintenance, clients, documents and settings) will be <strong>permanently deleted on or after ${escapeHtml(date)}</strong>. Your sign-in and billing history are kept.</p>
-
-    <div style="text-align: center; margin: 32px 0;">
-      <a href="${billingUrl}" class="button">Reactivate subscription</a>
-    </div>
-
-    <p>To keep a copy instead, export your data from <a href="${exportUrl}" style="color: #1e40af;">Reports</a> before that date.</p>
-  `)
-
-  const text = `
-Your ${APP_NAME} data will be deleted on ${date}
-
-${workspaceName} has been read-only because its subscription is not active.
-
-Unless it is reactivated, all of its fleet data (vehicles, deliveries, maintenance, clients, documents and settings) will be permanently deleted on or after ${date}. Your sign-in and billing history are kept.
-
-Reactivate: ${billingUrl}
-Export your data: ${exportUrl}
-
----
-${APP_NAME}
-${APP_URL}
-  `.trim()
-
-  return sendEmail({
-    to,
-    subject: safeEmailSubject(`Your ${APP_NAME} data will be deleted on ${date}`),
     html,
     text,
   })

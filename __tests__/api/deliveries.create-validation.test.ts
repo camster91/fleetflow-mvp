@@ -12,7 +12,6 @@ jest.mock('@/lib/prisma', () => ({
     $transaction: jest.fn(),
   },
 }))
-jest.mock('@/lib/notifications', () => ({ createNotification: jest.fn() }))
 jest.mock('@/lib/email.server', () => ({ notifyDeliveryAssigned: jest.fn().mockResolvedValue(undefined) }))
 
 import handler from '@/pages/api/deliveries/index'

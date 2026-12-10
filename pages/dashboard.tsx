@@ -6,7 +6,6 @@ import DispatchDashboard from '@/components/role-dashboards/DispatchDashboard'
 import DriverDashboard from '@/components/role-dashboards/DriverDashboard'
 import MaintenanceDashboard from '@/components/role-dashboards/MaintenanceDashboard'
 import { resolveDashboardRole, type DashboardRole } from '@/lib/dashboardRoles'
-import { OnboardingModal } from '@/components/onboarding/OnboardingModal'
 import { dashboardContractSchema } from '@/lib/dashboardContract'
 import {
   CommandShell,
@@ -57,8 +56,6 @@ export default function Dashboard() {
     deliveries: null,
     maintenance: null,
   })
-  const [onboardingCompleted, setOnboardingCompleted] = useState(true)
-  const [onboardingDismissed, setOnboardingDismissed] = useState(false)
   const [error, setError] = useState(false)
   const requestGeneration = useRef(0)
   const activeRequest = useRef<AbortController | null>(null)
@@ -98,7 +95,6 @@ export default function Dashboard() {
       setRole(resolveDashboardRole(rawRole))
       setDecisions(body.decisions)
       setActions(body.actions)
-      setOnboardingCompleted(body.onboardingCompleted !== false)
       setData({
         vehicles: sources.vehicles.items as unknown as CommandCentreData['vehicles'],
         deliveries: sources.deliveries.items as unknown as CommandCentreData['deliveries'],
@@ -139,22 +135,6 @@ export default function Dashboard() {
     if (status === 'authenticated') void load()
     return cancelActiveRequest
   }, [cancelActiveRequest, load, status])
-  useEffect(() => {
-    if (!role || typeof window === 'undefined') return
-    if (process.env.NODE_ENV === 'test') return
-    const keyName = 'fleetvera_pilot_session'
-    let sessionKey = window.sessionStorage.getItem(keyName)
-    if (!sessionKey) {
-      sessionKey = crypto.randomUUID().replace(/-/g, '')
-      window.sessionStorage.setItem(keyName, sessionKey)
-    }
-    void fetch('/api/pilot/events', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ eventType: 'DASHBOARD_OPENED', sessionKey }),
-    }).catch(() => undefined)
-  }, [role])
   if ((loading && !role) || status === 'loading')
     return (
       <DashboardLayout>
@@ -186,7 +166,6 @@ export default function Dashboard() {
     availability,
     restricted,
     totals,
-    onboardingCompleted,
   }
   return (
     <DashboardLayout>
@@ -200,16 +179,6 @@ export default function Dashboard() {
         <DriverDashboard {...props} />
       ) : (
         <ViewerDashboard {...props} />
-      )}
-      {role === 'admin' && (
-        <OnboardingModal
-          isOpen={!onboardingCompleted && !onboardingDismissed}
-          onClose={() => setOnboardingDismissed(true)}
-          onComplete={() => {
-            setOnboardingCompleted(true)
-            setOnboardingDismissed(true)
-          }}
-        />
       )}
     </DashboardLayout>
   )

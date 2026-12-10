@@ -9,18 +9,7 @@ import { Badge } from '../../components/ui/Badge'
 import { Input } from '../../components/ui/Input'
 import { RoleBadge } from '../../components/team/RoleBadge'
 import { TeamRole, InvitationStatus } from '../../types'
-import {
-  Users,
-  Plus,
-  Search,
-  MoreHorizontal,
-  Mail,
-  UserCheck,
-  UserX,
-  RefreshCw,
-  Shield,
-  ChevronDown,
-} from 'lucide-react'
+import { Users, Plus, Search, Mail, UserCheck, UserX, RefreshCw, Shield, ChevronDown } from 'lucide-react'
 import { notify, confirmAction } from '../../services/notifications'
 import { canManageTeam, canViewTeam, getAssignableRoles, getRoleDisplayName } from '../../lib/permissions'
 import { resolveActiveTeamId, useWorkspaceRole } from '../../hooks/useWorkspaceRole'

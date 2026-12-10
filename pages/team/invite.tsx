@@ -8,7 +8,7 @@ import { Input } from '../../components/ui/Input'
 import { Badge } from '../../components/ui/Badge'
 import { resolveActiveTeamId } from '../../hooks/useWorkspaceRole'
 import { getAllRoles, getRoleDescription } from '../../lib/permissions'
-import { Mail, Plus, X, Send, Users, ChevronDown, Check } from 'lucide-react'
+import { Mail, Plus, X, Send, Users, ChevronDown } from 'lucide-react'
 import { notify } from '../../services/notifications'
 import { TeamRole } from '../../types'
 

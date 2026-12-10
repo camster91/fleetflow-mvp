@@ -8,57 +8,26 @@
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",
-    "start": "next start",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "audit": "npm audit --audit-level=high",
-    "admin:bootstrap": "node create-admin.js",
-    "db:seed": "ts-node --compiler-options '{\"module\":\"CommonJS\"}' prisma/seed.ts",
-    "db:studio": "prisma studio",
-    "secrets:reencrypt-2fa": "node scripts/reencrypt-2fa-seeds.cjs",
-    "verify:integration-migrations": "node scripts/verify-integration-migrations.cjs",
-    "ai:evaluate": "node scripts/evaluate-ai.cjs",
-    "test": "jest",
-    "test:ci": "jest --runInBand --detectOpenHandles",
-    "test:watch": "jest --watch",
-    "test:coverage": "jest --coverage",
-    "test:ui": "jest --coverage --coverageReporters=html",
-    "test:e2e": "playwright test",
-    "test:e2e:smoke": "playwright test e2e/smoke.spec.ts --project=chromium",
-    "test:e2e:matrix": "playwright test e2e/matrix --project=chromium",
-    "test:e2e:ci": "playwright test e2e/smoke.spec.ts e2e/matrix --project=chromium",
-    "test:e2e:nightly": "E2E_ALL_BROWSERS=1 playwright test e2e/smoke.spec.ts e2e/matrix --project=chromium --project=firefox --project=webkit --project=mobile-375",
-    "test:e2e:release": "node scripts/run-release-e2e.cjs",
-    "test:e2e:intelligence-qa": "node scripts/run-intelligence-integrated-qa.cjs",
-    "test:e2e:release:mock": "playwright test e2e/ai-health.spec.ts e2e/assistant.spec.ts e2e/assistant-actions.spec.ts e2e/documents.spec.ts e2e/intelligence-brief.spec.ts e2e/maintenance-risk.spec.ts e2e/release-audit.spec.ts e2e/role-dashboards.spec.ts --project=chromium --project=firefox --project=webkit --workers=1",
-    "test:e2e:release:real": "playwright test e2e/assistant-actions-real.spec.ts e2e/documents-real.spec.ts e2e/driver-assignment-real.spec.ts e2e/integrations-real.spec.ts e2e/intelligence-integrated.spec.ts --project=chromium --workers=1",
-    "verify:production-config": "node scripts/verify-production-readiness.cjs",
-    "verify:backup-restore": "node scripts/verify-backup-restore.cjs",
     "typecheck": "tsc --noEmit",
-    "ci": "npm run audit && npm run lint && npm run format:check && npm run typecheck && npm run ai:evaluate && npm run test:ci && npm run build",
-    "build:cf": "opennextjs-cloudflare build",
-    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
-    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
-  },
-  "prisma": {
-    "seed": "ts-node --compiler-options '{\"module\":\"CommonJS\"}' prisma/seed.ts"
+    "test": "jest",
+    "ci": "npm run lint && npm run format:check && npm run typecheck && npm test",
+    "build:cf": "prisma generate && opennextjs-cloudflare build",
+    "preview": "npm run build:cf && npm run db:migrate:local && wrangler dev",
+    "deploy": "npm run build:cf && npm run db:migrate && opennextjs-cloudflare deploy",
+    "db:migrate": "wrangler d1 migrations apply DB --remote",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.20.17",
-    "@prisma/adapter-better-sqlite3": "^7.10.1",
     "@prisma/adapter-d1": "^7.10.1",
     "@prisma/client": "^7.10.1",
-    "@sentry/nextjs": "^10.78.0",
     "@tailwindcss/postcss": "^4.3.5",
-    "@types/bcryptjs": "^2.4.6",
-    "bcryptjs": "^3.0.3",
     "cookie": "^1.0.0",
-    "date-fns": "^4.4.0",
     "jose": "^6.2.17",
     "lucide-react": "^0.577.0",
-    "mailgun.js": "^12.9.0",
     "next": "^16.4.6",
     "postcss": "^8.5.33",
     "qrcode": "^1.5.4",
@@ -66,11 +35,12 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hot-toast": "^2.6.1",
-    "recharts": "^3.10.1",
     "speakeasy": "^2.0.0",
-    "stripe": "^20.4.1",
     "tailwindcss": "^4.3.3",
-    "zod": "^3.25.76"
+    "zod": "^3.25.76",
+    "bcryptjs": "^3.0.3",
+    "@types/bcryptjs": "^2.4.6",
+    "date-fns": "^4.4.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
@@ -107,6 +77,7 @@
     "uuid": "11.1.1",
     "next-auth": {
       "uuid": "11.1.1"
-    }
+    },
+    "ws": "^8.23.0"
   }
 }

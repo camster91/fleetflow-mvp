@@ -1,5 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next'
 import { prisma } from '../../../lib/prisma'
+import { runWrites } from '../../../lib/runWrites'
 import { dbToVehicle, vehicleToDb, logActivity } from '../../../lib/fleet'
 import { requireTenantContext, assertSameOrigin } from '../../../lib/apiAuth'
 import { canAssignDrivers, canManageVehicles, canViewVehicles } from '../../../lib/permissions'
@@ -47,7 +48,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       { ...req.body, ...parsed.data, driver: assignment.driver },
       tenant.ownerId
     )
-    const vehicle = await prisma.$transaction(async (tx) => {
+    const vehicle = await runWrites(async (tx) => {
       const result = await tx.vehicle.updateMany({
         where: scopedWhere,
         data: { ...updateFields, ...assignment, lastUpdated: new Date() },
@@ -77,7 +78,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (!canManageVehicles(tenant.role)) return res.status(403).json({ error: 'Forbidden' })
     const vehicle = await prisma.vehicle.findFirst({ where: scopedWhere })
     if (!vehicle) return res.status(404).json({ error: 'Not found' })
-    await prisma.$transaction(async (tx) => {
+    await runWrites(async (tx) => {
       await tx.vehicle.delete({ where: { id } })
       await logActivity(tx, {
         userId,
@@ -97,7 +98,4 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.status(405).json({ error: 'Method not allowed' })
 }
 
-export default withPrismaErrors(handler, {
-  foreignKey:
-    "This vehicle has expense records, so it can't be deleted. Set it to inactive to archive it, or remove its expenses first.",
-})
+export default withPrismaErrors(handler)

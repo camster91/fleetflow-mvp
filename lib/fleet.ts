@@ -3,13 +3,10 @@
  * Single source of truth for fleet TypeScript types used across API routes.
  */
 import type {
-  Announcement as DbAnnouncement,
   Client as DbClient,
   MaintenanceTask as DbMaintenanceTask,
   PrismaClient,
-  SOPCategory as DbSOPCategory,
   Vehicle as DbVehicle,
-  VendingMachine as DbVendingMachine,
 } from '@prisma/client'
 import { parseDateOnly, toDateOnly } from './dateOnly'
 
@@ -127,144 +124,11 @@ export interface Client {
   updated?: string
 }
 
-export interface SOPCategory {
-  id: string
-  name: string
-  count: number
-  description?: string
-  lastUpdated?: string
-}
-
-export interface VendingMachineNote {
-  id: string
-  text: string
-  author: string
-  timestamp: string
-  type?: 'maintenance' | 'inventory' | 'general'
-  priority?: 'low' | 'normal' | 'high'
-}
-
-export interface VendingMachine {
-  id: string
-  name: string
-  location: string
-  status: 'active' | 'maintenance' | 'out-of-service'
-  lastService?: string
-  nextService?: string
-  machineType?: string
-  type: 'snacks' | 'beverages' | 'combo' | 'coffee' | 'fresh-food' | 'other'
-  serialNumber?: string
-  notes?: string
-  driverNotes?: VendingMachineNote[]
-  created?: string
-  updated?: string
-}
-
-export interface Announcement {
-  id: string
-  message: string
-  priority: 'low' | 'normal' | 'high' | 'urgent'
-  timestamp: string
-  read?: boolean
-  type?: 'system' | 'maintenance' | 'delivery' | 'general'
-  category?: string
-  expiresAt?: string
-  actionUrl?: string
-  actionLabel?: string
-}
-
 type NullableFields<T, K extends keyof T> = Omit<Partial<T>, K> & {
   [P in K]?: T[P] | null
 }
 
-type SOPCategoryInput = NullableFields<SOPCategory, 'description'>
-type VendingMachineInput = NullableFields<
-  VendingMachine,
-  'machineType' | 'serialNumber' | 'notes' | 'lastService' | 'nextService'
->
-type AnnouncementInput = NullableFields<Announcement, 'category' | 'expiresAt' | 'actionUrl' | 'actionLabel'>
-
 // ─── DB ↔ Client converters ──────────────────────────────────────────────────
-
-export function dbToSOPCategory(db: DbSOPCategory): SOPCategory {
-  return {
-    id: db.id,
-    name: db.name,
-    description: db.description ?? undefined,
-    count: db.documentCount ?? 0,
-    lastUpdated: db.lastUpdated?.toISOString?.() ?? db.updatedAt?.toISOString?.(),
-  }
-}
-
-export function sopCategoryToDb(cat: SOPCategoryInput, ownerId: string) {
-  return {
-    name: cat.name!,
-    description: cat.description ?? null,
-    documentCount: cat.count ?? 0,
-    ownerId,
-  }
-}
-
-export function dbToVendingMachine(db: DbVendingMachine): VendingMachine {
-  return {
-    id: db.id,
-    name: db.name,
-    location: db.location,
-    status: (db.status as VendingMachine['status']) ?? 'active',
-    type: (db.machineType as VendingMachine['type']) ?? 'other',
-    machineType: db.machineType ?? undefined,
-    serialNumber: db.serialNumber ?? undefined,
-    notes: db.notes ?? undefined,
-    lastService: db.lastService?.toISOString?.(),
-    nextService: db.nextService?.toISOString?.(),
-    driverNotes: db.driverNotes ? JSON.parse(db.driverNotes) : undefined,
-    created: db.createdAt?.toISOString?.(),
-    updated: db.updatedAt?.toISOString?.(),
-  }
-}
-
-export function vendingMachineToDb(vm: VendingMachineInput, ownerId: string) {
-  return {
-    name: vm.name!,
-    location: vm.location!,
-    status: vm.status ?? 'active',
-    machineType: vm.type ?? vm.machineType ?? null,
-    serialNumber: vm.serialNumber ?? null,
-    notes: vm.notes ?? null,
-    lastService: vm.lastService ? new Date(vm.lastService) : null,
-    nextService: vm.nextService ? new Date(vm.nextService) : null,
-    driverNotes: vm.driverNotes ? JSON.stringify(vm.driverNotes) : null,
-    ownerId,
-  }
-}
-
-export function dbToAnnouncement(db: DbAnnouncement): Announcement {
-  return {
-    id: db.id,
-    message: db.message,
-    priority: (db.priority as Announcement['priority']) ?? 'low',
-    timestamp: db.createdAt?.toISOString?.(),
-    type: (db.type as Announcement['type']) ?? 'general',
-    category: db.category ?? undefined,
-    expiresAt: db.expiresAt?.toISOString?.(),
-    actionUrl: db.actionUrl ?? undefined,
-    actionLabel: db.actionLabel ?? undefined,
-  }
-}
-
-export function announcementToDb(a: AnnouncementInput, ownerId: string, userName?: string | null) {
-  return {
-    message: a.message!,
-    priority: a.priority ?? 'low',
-    type: a.type ?? 'general',
-    category: a.category ?? null,
-    expiresAt: a.expiresAt ? new Date(a.expiresAt) : null,
-    actionUrl: a.actionUrl ?? null,
-    actionLabel: a.actionLabel ?? null,
-    author: userName ?? null,
-    ownerId,
-  }
-}
 
 export interface ActivityItem {
   id: string

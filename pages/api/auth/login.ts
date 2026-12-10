@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { prisma } from '../../../lib/prisma'
+import { runWrites } from '../../../lib/runWrites'
 import { signToken } from '../../../lib/auth'
 import { rateLimitMiddleware, getClientIP } from '../../../lib/rateLimit'
 import { hashToken } from '../../../lib/tokens'
@@ -75,7 +76,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   // A concurrent request that read the same token must observe a zero delete
   // count and fail closed instead of receiving a second session.
   try {
-    await prisma.$transaction(async (tx) => {
+    await runWrites(async (tx) => {
       const consumed = await tx.verificationToken.deleteMany({
         where: {
           identifier: `login:${normalizedEmail}`,

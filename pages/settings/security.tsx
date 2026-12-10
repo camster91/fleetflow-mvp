@@ -2,19 +2,7 @@ import { useState, useEffect } from 'react'
 import { useSession } from '@/lib/session'
 import { useRouter } from 'next/router'
 import Image from 'next/image'
-import {
-  Shield,
-  Smartphone,
-  AlertCircle,
-  CheckCircle,
-  Loader2,
-  History,
-  Download,
-  RefreshCw,
-  Copy,
-  Check,
-  LogOut,
-} from 'lucide-react'
+import { Shield, Smartphone, AlertCircle, CheckCircle, Loader2, Download, LogOut } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { DashboardLayout } from '../../components/layouts/DashboardLayout'
@@ -24,16 +12,6 @@ import { confirmAction } from '../../services/notifications'
 interface SecuritySettings {
   twoFactorEnabled: boolean
   lastLoginAt: string | null
-  loginHistory: LoginRecord[]
-}
-
-interface LoginRecord {
-  id: string
-  timestamp: string
-  ipAddress: string
-  userAgent: string
-  success: boolean
-  location?: string
 }
 
 export default function SecuritySettingsPage() {
@@ -185,13 +163,7 @@ export default function SecuritySettingsPage() {
 
   if (loading) {
     return (
-      <DashboardLayout
-        breadcrumbs={[
-          { label: 'Dashboard', href: '/' },
-          { label: 'Settings', href: '/settings' },
-          { label: 'Security' },
-        ]}
-      >
+      <DashboardLayout breadcrumbs={[{ label: 'Dashboard', href: '/' }, { label: 'Settings' }, { label: 'Security' }]}>
         <div className="flex items-center justify-center py-20">
           <Loader2 className="h-8 w-8 text-blue-900 animate-spin" />
         </div>
@@ -200,9 +172,7 @@ export default function SecuritySettingsPage() {
   }
 
   return (
-    <DashboardLayout
-      breadcrumbs={[{ label: 'Dashboard', href: '/' }, { label: 'Settings', href: '/settings' }, { label: 'Security' }]}
-    >
+    <DashboardLayout breadcrumbs={[{ label: 'Dashboard', href: '/' }, { label: 'Settings' }, { label: 'Security' }]}>
       <PageHeader title="Security Settings" subtitle="Manage your account security and authentication" />
 
       <div className="max-w-5xl">
@@ -277,43 +247,6 @@ export default function SecuritySettingsPage() {
                       Disable 2FA
                     </Button>
                   </form>
-                )}
-              </div>
-            </div>
-
-            {/* Login History */}
-            <div className="bg-white rounded-lg shadow-xs border border-slate-200 overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-200 bg-slate-50">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
-                    <History className="h-5 w-5 text-slate-600" />
-                    <h2 className="text-lg font-semibold text-slate-900">Recent Login Activity</h2>
-                  </div>
-                  <Button variant="ghost" size="sm">
-                    <RefreshCw className="h-4 w-4 mr-2" />
-                    Refresh
-                  </Button>
-                </div>
-              </div>
-              <div className="divide-y divide-slate-200">
-                {securitySettings?.loginHistory?.slice(0, 5).map((login) => (
-                  <div key={login.id} className="px-6 py-4 flex items-center justify-between">
-                    <div className="flex items-center space-x-3">
-                      <div className={`w-2 h-2 rounded-full ${login.success ? 'bg-green-500' : 'bg-red-500'}`} />
-                      <div>
-                        <p className="text-sm font-medium text-slate-900">
-                          {login.success ? 'Successful login' : 'Failed login attempt'}
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {new Date(login.timestamp).toLocaleString()} • {login.ipAddress} •{' '}
-                          {login.location || 'Unknown location'}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-                {!securitySettings?.loginHistory?.length && (
-                  <div className="px-6 py-8 text-center text-slate-500">No recent login activity</div>
                 )}
               </div>
             </div>

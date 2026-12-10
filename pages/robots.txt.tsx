@@ -2,8 +2,6 @@ import type { GetServerSideProps } from 'next'
 
 const robotsTxt = `User-agent: *
 Allow: /
-
-Sitemap: https://fleet.ashbi.ca/sitemap.xml
 `
 
 export const getServerSideProps: GetServerSideProps = async ({ res }) => {

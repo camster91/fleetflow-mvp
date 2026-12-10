@@ -3,28 +3,16 @@
  * Replaces the localStorage-based dataService.
  * All data is shared across users (single-tenant fleet data).
  */
-import type {
-  Vehicle,
-  Delivery,
-  MaintenanceTask,
-  Client,
-  SOPCategory,
-  VendingMachine,
-  Announcement,
-} from '../lib/fleet'
+import type { Vehicle, Delivery, MaintenanceTask, Client } from '../lib/fleet'
 
 export type {
   Vehicle,
   Delivery,
   MaintenanceTask,
   Client,
-  SOPCategory,
-  VendingMachine,
-  Announcement,
   LocationCoordinates,
   ContactPerson,
   DeliveryPhoto,
-  VendingMachineNote,
   ActivityItem,
 } from '../lib/fleet'
 
@@ -231,25 +219,6 @@ export const searchClients = async (query: string): Promise<Client[]> => {
 
 // ─── SOP Categories (stored as JSON blob per org for now) ─────────────────────
 // ─── SOP Categories ───────────────────────────────────────────────────────────
-export const getSOPCategories = () => getCollection<SOPCategory>('/api/sop')
-export const addSOPCategory = (cat: Omit<SOPCategory, 'id'>) => post<SOPCategory>('/api/sop', cat)
-export const updateSOPCategory = (id: string, data: Partial<SOPCategory>) => put<SOPCategory>(`/api/sop/${id}`, data)
-export const deleteSOPCategory = (id: string) => del<{ success: boolean }>(`/api/sop/${id}`)
-
-// ─── Vending Machines ─────────────────────────────────────────────────────────
-export const getVendingMachines = () => getCollection<VendingMachine>('/api/vending-machines')
-export const addVendingMachine = (vm: Omit<VendingMachine, 'id'>) => post<VendingMachine>('/api/vending-machines', vm)
-export const updateVendingMachine = (id: string, data: Partial<VendingMachine>) =>
-  put<VendingMachine>(`/api/vending-machines/${id}`, data)
-export const deleteVendingMachine = (id: string) => del<{ success: boolean }>(`/api/vending-machines/${id}`)
-
-// ─── Announcements ────────────────────────────────────────────────────────────
-export const getAnnouncements = () => get<Announcement[]>('/api/announcements')
-export const addAnnouncement = (a: Omit<Announcement, 'id' | 'timestamp'>) =>
-  post<Announcement>('/api/announcements', a)
-export const deleteAnnouncement = (id: string) => del<{ success: boolean }>(`/api/announcements/${id}`)
-
-// ─── Dashboard stats helper ───────────────────────────────────────────────────
 export const getDashboardStats = async () => {
   const [vehicles, deliveries, tasks] = await Promise.all([
     getVehicles().catch(() => [] as Vehicle[]),

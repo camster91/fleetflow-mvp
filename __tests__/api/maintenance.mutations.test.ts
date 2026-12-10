@@ -23,7 +23,7 @@ describe('maintenance mutation integrity', () => {
   })
 
   it('commits creation and its activity record together', () => {
-    expect(collectionRoute).toContain('const task = await prisma.$transaction(async (tx) => {')
+    expect(collectionRoute).toContain('const task = await runWrites(async (tx) => {')
     expect(collectionRoute).toContain('const created = await tx.maintenanceTask.create({ data })')
     expect(collectionRoute).toContain('await logActivity(tx, {')
   })
@@ -31,10 +31,10 @@ describe('maintenance mutation integrity', () => {
   it('commits updates and deletion with their activity records', () => {
     const put = itemRoute.indexOf("if (req.method === 'PUT')")
     const del = itemRoute.indexOf("if (req.method === 'DELETE')")
-    expect(itemRoute.indexOf('const task = await prisma.$transaction(async (tx) => {', put)).toBeGreaterThan(put)
+    expect(itemRoute.indexOf('const task = await runWrites(async (tx) => {', put)).toBeGreaterThan(put)
     expect(itemRoute.indexOf('const updated = await tx.maintenanceTask.update(', put)).toBeGreaterThan(put)
     expect(itemRoute.indexOf('await logActivity(tx, {', put)).toBeGreaterThan(put)
-    expect(itemRoute.indexOf('await prisma.$transaction(async (tx) => {', del)).toBeGreaterThan(del)
+    expect(itemRoute.indexOf('await runWrites(async (tx) => {', del)).toBeGreaterThan(del)
     expect(itemRoute.indexOf('await tx.maintenanceTask.delete({ where: { id } })', del)).toBeGreaterThan(del)
     expect(itemRoute.indexOf('await logActivity(tx, {', del)).toBeGreaterThan(del)
   })

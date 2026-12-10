@@ -31,31 +31,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(404).json({ error: 'User not found' })
     }
 
-    // Get recent login history
-    const loginHistory = await prisma.loginHistory.findMany({
-      where: { userId },
-      orderBy: { timestamp: 'desc' },
-      take: 10,
-    })
-
     return res.status(200).json({
       twoFactorEnabled: user.twoFactorEnabled,
       lastLoginAt: user.lastLoginAt,
-      loginHistory: loginHistory.map(
-        (record: {
-          id: string
-          timestamp: Date
-          ipAddress: string | null
-          userAgent: string | null
-          success: boolean
-        }) => ({
-          id: record.id,
-          timestamp: record.timestamp,
-          ipAddress: record.ipAddress,
-          userAgent: record.userAgent,
-          success: record.success,
-        })
-      ),
     })
   } catch (error) {
     console.error('Security settings error:', error)

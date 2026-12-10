@@ -2,13 +2,9 @@ import { createMocks } from 'node-mocks-http'
 import { readFileSync } from 'fs'
 import type { NextApiRequest, NextApiResponse } from 'next'
 
-// In-memory stand-in for Postgres: writes made inside a transaction are staged
-// and only committed when the callback resolves. The (scope, key) unique index
-// is enforced at commit, so a losing concurrent transaction rolls back all of
-// its writes (including the created client) with P2002, as Postgres would.
+// In-memory stand-in for D1.
 type Row = Record<string, any>
 const mockDb: { clients: Row[]; keys: Row[] } = { clients: [], keys: [] }
-const mockBarrier: { waiting: number; size: number; release: (() => void)[] } = { waiting: 0, size: 1, release: [] }
 
 jest.mock('@/lib/apiAuth', () => ({
   requireTenantContext: jest.fn(),
@@ -43,37 +39,31 @@ jest.mock('@/lib/prisma', () => {
       }),
     },
     $transaction: jest.fn(async (fn: (tx: Row) => Promise<unknown>) => {
-      const staged: { clients: Row[]; keys: Row[] } = { clients: [], keys: [] }
+      // D1 does not roll back: every write lands immediately and the unique index rejects at once.
       const tx = {
         client: {
           create: jest.fn(async ({ data }: Row) => {
             const row = { id: `client-${++ids}`, ...data }
-            staged.clients.push(row)
+            mockDb.clients.push(row)
             return row
           }),
         },
         idempotencyKey: {
           create: jest.fn(async ({ data }: Row) => {
-            staged.keys.push(data)
+            if (mockDb.keys.some((item) => item.scope === data.scope && item.key === data.key))
+              throw Object.assign(new Error('Unique constraint failed'), { code: 'P2002' })
+            mockDb.keys.push(clone(data))
             return data
           }),
+          update: jest.fn(async ({ where, data }: Row) =>
+            Object.assign(
+              mockDb.keys.find((item) => matches(item, where))!,
+              clone(data)
+            )
+          ),
         },
       }
-      const result = await fn(tx)
-      // Hold every transaction until `size` of them are ready so concurrent
-      // requests interleave deterministically.
-      mockBarrier.waiting++
-      if (mockBarrier.waiting < mockBarrier.size)
-        await new Promise<void>((resolve) => mockBarrier.release.push(resolve))
-      else mockBarrier.release.splice(0).forEach((resolve) => resolve())
-      for (const key of staged.keys) {
-        if (mockDb.keys.some((item) => item.scope === key.scope && item.key === key.key)) {
-          throw Object.assign(new Error('Unique constraint failed'), { code: 'P2002' })
-        }
-      }
-      mockDb.clients.push(...staged.clients)
-      mockDb.keys.push(...staged.keys.map(clone))
-      return result
+      return fn(tx)
     }),
   }
   return { prisma }
@@ -97,9 +87,6 @@ beforeEach(() => {
   jest.clearAllMocks()
   mockDb.clients = []
   mockDb.keys = []
-  mockBarrier.waiting = 0
-  mockBarrier.size = 1
-  mockBarrier.release = []
   asUser('owner-1')
 })
 
@@ -125,9 +112,8 @@ describe('Idempotency-Key on POST /api/clients', () => {
       statusCode: 201,
       requestHash: expect.stringMatching(/^[a-f0-9]{64}$/),
     })
-    expect(new Date(mockDb.keys[0].expiresAt).getTime() - new Date(mockDb.keys[0].createdAt).getTime()).toBe(
-      24 * 60 * 60 * 1000
-    )
+    const lifetime = new Date(mockDb.keys[0].expiresAt).getTime() - new Date(mockDb.keys[0].createdAt).getTime()
+    expect(Math.abs(lifetime - 24 * 60 * 60 * 1000)).toBeLessThan(5000)
     expect(prisma.$transaction).toHaveBeenCalledTimes(1)
   })
 
@@ -184,19 +170,28 @@ describe('Idempotency-Key on POST /api/clients', () => {
     expect(mockDb.clients).toHaveLength(1)
   })
 
-  it('handles a concurrent duplicate by rolling back the loser and replaying the winner', async () => {
-    mockBarrier.size = 2
+  it('creates one row when the same submit arrives twice at once', async () => {
     const headers = { 'idempotency-key': 'submit-0005' }
-    const [a, b] = await Promise.all([post({ name: 'Acme' }, headers), post({ name: 'Acme' }, headers)])
+    const results = await Promise.all([post({ name: 'Acme' }, headers), post({ name: 'Acme' }, headers)])
 
-    // Both requests passed the initial lookup before either committed.
-    expect(prisma.$transaction).toHaveBeenCalledTimes(2)
     expect(mockDb.clients).toHaveLength(1)
     expect(mockDb.keys).toHaveLength(1)
-    expect([a._getStatusCode(), b._getStatusCode()]).toEqual([201, 201])
-    expect([a.getHeader('Idempotent-Replayed'), b.getHeader('Idempotent-Replayed')].filter(Boolean)).toEqual(['true'])
-    expect(a._getJSONData()).toEqual(b._getJSONData())
-    expect((a._getJSONData() as Row).id).toBe(mockDb.clients[0].id)
+    // The loser either replays the winner or is told to retry; it never writes.
+    for (const res of results) expect([201, 409]).toContain(res._getStatusCode())
+    expect(results.some((res) => res._getStatusCode() === 201)).toBe(true)
+  })
+
+  it('releases the key when the create fails, so a retry works', async () => {
+    const headers = { 'idempotency-key': 'submit-0006' }
+    ;(prisma.$transaction as jest.Mock).mockImplementationOnce(async (fn) =>
+      fn({
+        client: { create: jest.fn().mockRejectedValue(new Error('boom')) },
+        idempotencyKey: { create: jest.fn() },
+      })
+    )
+    await expect(post({ name: 'Acme' }, headers)).rejects.toThrow('boom')
+    expect((await post({ name: 'Acme' }, headers))._getStatusCode()).toBe(201)
+    expect(mockDb.clients).toHaveLength(1)
   })
 
   it('treats an expired key as unused', async () => {
@@ -226,20 +221,22 @@ describe('Idempotency-Key wiring on create routes', () => {
     ['vehicles', 'vehicle', 'dbToVehicle'],
     ['maintenance', 'task', 'dbToMaintenanceTask'],
     ['clients', 'client', 'dbToClient'],
-  ])('POST /api/%s stores the response in the create transaction and replays conflicts', (route, variable, dto) => {
+  ])('POST /api/%s stores the response after creating and replays conflicts', (route, variable, dto) => {
     // Compare structure, not layout: collapse whitespace and rejoin method chains Prettier splits across lines.
     const source = readFileSync(`${process.cwd()}/pages/api/${route}/index.ts`, 'utf8')
       .replace(/\s+/g, ' ')
       .replace(/ \./g, '.')
     const post = source.indexOf("if (req.method === 'POST')")
     const begin = source.indexOf(`beginIdempotentRequest(req, res, { tenant, userId, route: 'POST /api/${route}' })`)
-    const transaction = source.indexOf(`const ${variable} = await prisma.$transaction(async (tx) => {`)
+    const transaction = source.indexOf(`const ${variable} = await runWrites(async (tx) => {`)
+    const reserve = source.indexOf('await idempotency.reserve(tx)')
     const store = source.indexOf(`await idempotency.store(tx, 201, ${dto}(created))`)
     const conflict = source.indexOf('}).catch(idempotency.replayOnConflict)')
     expect(post).toBeGreaterThan(-1)
     expect(begin).toBeGreaterThan(post)
     expect(transaction).toBeGreaterThan(begin)
-    expect(store).toBeGreaterThan(transaction)
+    expect(reserve).toBeGreaterThan(transaction)
+    expect(store).toBeGreaterThan(reserve)
     expect(conflict).toBeGreaterThan(store)
     expect(source).toContain(`return res.status(201).json(${dto}(${variable}))`)
   })

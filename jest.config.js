@@ -1,6 +1,12 @@
 // jose ships ESM only; let babel-jest compile it to CommonJS for tests.
 const JOSE_TRANSFORM = ['/node_modules/(?!jose/)']
 
+const WORKER_STUBS = {
+  '/runWrites$': '<rootDir>/test-support/runWrites.ts',
+  '^@opennextjs/cloudflare$': '<rootDir>/test-support/worker.ts',
+  '^@prisma/adapter-d1$': '<rootDir>/test-support/worker.ts',
+}
+
 /** @type {import('jest').Config} */
 const config = {
   modulePathIgnorePatterns: ['<rootDir>/.next/'],
@@ -11,6 +17,7 @@ const config = {
       testEnvironment: 'node',
       testMatch: ['<rootDir>/__tests__/pages/api/**/*.test.ts', '<rootDir>/__tests__/api/**/*.test.ts'],
       moduleNameMapper: {
+        ...WORKER_STUBS,
         '^@/(.*)$': '<rootDir>/$1',
         '\\.(css|less|scss|sass)$': 'identity-obj-proxy',
       },
@@ -31,6 +38,7 @@ const config = {
       ],
       setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
       moduleNameMapper: {
+        ...WORKER_STUBS,
         '^@/(.*)$': '<rootDir>/$1',
         '^@/components/(.*)$': '<rootDir>/components/$1',
         '^@/pages/(.*)$': '<rootDir>/pages/$1',
@@ -58,6 +66,7 @@ const config = {
       testEnvironment: 'node',
       testMatch: ['<rootDir>/__tests__/lib/**/*.test.ts'],
       moduleNameMapper: {
+        ...WORKER_STUBS,
         '^@/(.*)$': '<rootDir>/$1',
         '\\.(css|less|scss|sass)$': 'identity-obj-proxy',
       },

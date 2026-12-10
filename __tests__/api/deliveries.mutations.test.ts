@@ -24,15 +24,15 @@ describe('delivery mutation hardening', () => {
     expect(guard).toBeLessThan(itemRoute.indexOf("if (req.method === 'DELETE')"))
   })
 
-  it('creates the delivery and audit record in one transaction', () => {
-    expect(collectionRoute).toContain('const delivery = await prisma.$transaction(async (tx) => {')
+  it('creates the delivery and audit record together', () => {
+    expect(collectionRoute).toContain('const delivery = await runWrites(async (tx) => {')
     expect(collectionRoute).toContain('const created = await tx.delivery.create({ data })')
     expect(collectionRoute).toContain('await logActivity(tx, {')
   })
 
-  it('deletes the delivery and records the audit event in one transaction', () => {
+  it('deletes the delivery and records the audit event together', () => {
     const deleteTransaction = itemRoute.indexOf(
-      'await prisma.$transaction(async (tx) => {',
+      'await runWrites(async (tx) => {',
       itemRoute.indexOf("if (req.method === 'DELETE')")
     )
     expect(deleteTransaction).toBeGreaterThan(-1)

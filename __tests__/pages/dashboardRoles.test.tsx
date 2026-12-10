@@ -13,16 +13,6 @@ jest.mock('next/router', () => ({ useRouter: () => ({ replace: jest.fn() }) }))
 jest.mock('../../components/layouts/DashboardLayout', () => ({
   DashboardLayout: ({ children }: any) => <main>{children}</main>,
 }))
-jest.mock('../../components/intelligence/IntelligenceBrief', () => ({
-  IntelligenceBrief: () => <section>Intelligence brief</section>,
-}))
-jest.mock('../../components/intelligence/DataQualityCard', () => ({
-  DataQualityCard: () => <section>Data quality</section>,
-}))
-jest.mock('../../components/ActivityFeed', () => () => <section>Activity feed</section>)
-jest.mock('../../components/onboarding/SetupChecklist', () => ({
-  SetupChecklist: () => <section>Setup checklist</section>,
-}))
 jest.mock('../../services/apiService', () => ({
   getVehicles: jest.fn().mockResolvedValue([
     {
@@ -68,7 +58,6 @@ describe('role dashboards', () => {
           ? [
               { label: 'Open my deliveries', href: '/deliveries' },
               { label: 'View my assigned vehicle', href: '/vehicles' },
-              { label: 'Open safety procedures', href: '/sop' },
             ]
           : [
               { label: 'Act one', href: '/one' },

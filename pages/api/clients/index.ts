@@ -1,5 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next'
 import { prisma } from '../../../lib/prisma'
+import { runWrites } from '../../../lib/runWrites'
 import { dbToClient, clientToDb, logActivity } from '../../../lib/fleet'
 import { parseBody, clientBodySchema } from '../../../lib/validation'
 import { requireTenantContext, assertSameOrigin } from '../../../lib/apiAuth'
@@ -58,24 +59,23 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       ownerId: tenant.ownerId,
       teamId: tenant.teamId,
     }
-    const client = await prisma
-      .$transaction(async (tx) => {
-        const created = await tx.client.create({ data })
-        await logActivity(tx, {
-          userId,
-          teamId: tenant.teamId,
-          userName: session.user.name,
-          userRole: tenant.role,
-          action: 'created',
-          entityType: 'client',
-          entityId: created.id,
-          entityName: created.name,
-          description: `Client "${created.name}" was added`,
-        })
-        await idempotency.store(tx, 201, dbToClient(created))
-        return created
+    const client = await runWrites(async (tx) => {
+      await idempotency.reserve(tx)
+      const created = await tx.client.create({ data })
+      await logActivity(tx, {
+        userId,
+        teamId: tenant.teamId,
+        userName: session.user.name,
+        userRole: tenant.role,
+        action: 'created',
+        entityType: 'client',
+        entityId: created.id,
+        entityName: created.name,
+        description: `Client "${created.name}" was added`,
       })
-      .catch(idempotency.replayOnConflict)
+      await idempotency.store(tx, 201, dbToClient(created))
+      return created
+    }).catch(idempotency.replayOnConflict)
     if (!client) return
     return res.status(201).json(dbToClient(client))
   }
