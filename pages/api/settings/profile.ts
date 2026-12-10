@@ -2,6 +2,7 @@ import { NextApiRequest, NextApiResponse } from 'next'
 import { getServerSession, authOptions } from '../../../lib/auth'
 import { assertSameOrigin } from '../../../lib/apiAuth'
 import { prisma } from '../../../lib/prisma'
+import { runWrites } from '../../../lib/runWrites'
 import { rateLimitMiddleware } from '../../../lib/rateLimit'
 import { parseStoredPreferences, profileUpdateSchema, type StoredPreferences } from '../../../lib/settingsValidation'
 
@@ -88,8 +89,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!parsed.success) return res.status(400).json({ error: 'Invalid profile settings' })
 
   try {
-    const updated = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT 1 AS acquired FROM (SELECT pg_advisory_xact_lock(hashtextextended(${userId}, 0))) AS settings_lock`
+    const updated = await runWrites(async (tx) => {
       const current = await tx.user.findUnique({
         where: { id: userId },
         select: { notificationPreferences: true },

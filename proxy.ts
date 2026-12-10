@@ -15,36 +15,20 @@ function getJwtSecret() {
   return configured || 'dev-only-placeholder-not-for-production'
 }
 
-const PUBLIC_PAGES = new Set(['/', '/pricing', '/cookie-policy', '/privacy-policy', '/terms-of-service', '/gdpr'])
-
-const RETIRED_PUBLIC_PREFIXES = ['/about', '/features', '/blog', '/changelog', '/status']
+const PUBLIC_PAGES = new Set(['/'])
 
 const PROTECTED_PREFIXES = [
   '/dashboard',
   '/vehicles',
   '/deliveries',
   '/maintenance',
-  '/analytics',
-  '/admin',
-  '/settings',
-  '/team',
-  '/billing',
-  '/notifications',
-  '/report',
-  '/onboarding',
   '/clients',
-  '/sop',
-  '/vending-machines',
+  '/team',
+  '/settings',
   '/driver',
-  '/routes',
-  '/intelligence',
-  '/assistant',
-  '/ask',
 ]
 
-const PUBLIC_API_PREFIXES = ['/api/auth', '/api/task']
-
-const PUBLIC_PREFIXES = ['/task', '/help', '/dev']
+const PUBLIC_API_PREFIXES = ['/api/auth']
 
 async function getTokenPayload(req: NextRequest) {
   const token = req.cookies.get('token')?.value
@@ -74,9 +58,7 @@ export async function proxy(req: NextRequest) {
   const method = req.method.toUpperCase()
 
   // CSRF: block cross-origin mutating API calls that rely on cookie auth
-  const csrfExempt = pathname.startsWith('/api/stripe/webhook') || pathname.startsWith('/api/cron/')
-
-  if (pathname.startsWith('/api/') && !csrfExempt && method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+  if (pathname.startsWith('/api/') && method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
     const origin = req.headers.get('origin')
     const referer = req.headers.get('referer')
     const host = req.headers.get('host')
@@ -131,17 +113,13 @@ export async function proxy(req: NextRequest) {
   const token = await getTokenPayload(req)
   const isAuthPage = pathname.startsWith('/auth')
 
-  if (RETIRED_PUBLIC_PREFIXES.some((p) => pathname.startsWith(p))) {
-    return NextResponse.redirect(new URL('/', req.url))
-  }
-
   // Authenticated user hits an auth page → send to dashboard
   if (isAuthPage && token) {
     return NextResponse.redirect(new URL('/dashboard', req.url))
   }
 
   // Public routes that don't need auth
-  if (PUBLIC_PAGES.has(pathname) || PUBLIC_PREFIXES.some((p) => pathname.startsWith(p))) {
+  if (PUBLIC_PAGES.has(pathname)) {
     return NextResponse.next()
   }
 

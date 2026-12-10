@@ -1,5 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next'
 import { prisma } from '../../../lib/prisma'
+import { runWrites } from '../../../lib/runWrites'
 import { dbToClient, clientToDb, logActivity } from '../../../lib/fleet'
 import { requireTenantContext, assertSameOrigin } from '../../../lib/apiAuth'
 import { canManageClients, canViewClients } from '../../../lib/permissions'
@@ -25,7 +26,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method === 'PUT') {
     if (!canManageClients(tenant.role)) return res.status(403).json({ error: 'Forbidden' })
     const { ownerId: _ownerId, ...fields } = clientToDb(req.body, tenant.ownerId)
-    const client = await prisma.$transaction(async (tx) => {
+    const client = await runWrites(async (tx) => {
       const result = await tx.client.updateMany({ where: scopedWhere, data: fields })
       // Must re-read with owner scope — findUnique after updateMany leaked other tenants' rows
       if (result.count === 0) return null
@@ -52,7 +53,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (!canManageClients(tenant.role)) return res.status(403).json({ error: 'Forbidden' })
     const client = await prisma.client.findFirst({ where: scopedWhere })
     if (!client) return res.status(404).json({ error: 'Not found' })
-    await prisma.$transaction(async (tx) => {
+    await runWrites(async (tx) => {
       const result = await tx.client.deleteMany({ where: scopedWhere })
       if (result.count === 0) return
       await logActivity(tx, {

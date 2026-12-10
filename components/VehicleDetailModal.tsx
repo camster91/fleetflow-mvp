@@ -9,7 +9,6 @@ import {
   Wrench,
   Navigation,
   Mail,
-  FileText,
   Loader2,
   CheckCircle,
   Clock,

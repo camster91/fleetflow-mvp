@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter } from 'next/router'
@@ -9,26 +9,16 @@ import {
   Package,
   Wrench,
   Users,
-  BarChart3,
   Settings,
-  Search,
   Menu,
   X,
   ChevronDown,
   ChevronRight,
   LogOut,
-  HelpCircle,
-  FileText,
   MoreHorizontal,
-  BookOpen,
-  ShoppingCart,
   Building,
-  ClipboardList,
-  Sparkles,
   ShieldCheck,
 } from 'lucide-react'
-import { NotificationBell } from '@/components/notifications/NotificationBell'
-import { PlanBanner } from '@/components/PlanBanner'
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher'
 
 interface NavItem {
@@ -36,46 +26,16 @@ interface NavItem {
   label: string
   icon: React.ElementType
   href?: string
-  children?: { id: string; label: string; href: string }[]
 }
 
 const navItems: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, href: '/dashboard' },
-  { id: 'assistant', label: 'Ask Fleetvera', icon: Sparkles, href: '/assistant' },
-  { id: 'documents', label: 'Documents', icon: FileText, href: '/documents' },
-  {
-    id: 'vehicles',
-    label: 'Vehicles',
-    icon: Car,
-    children: [
-      { id: 'vehicle-list', label: 'Vehicle List', href: '/vehicles' },
-      { id: 'add-vehicle', label: 'Add New', href: '/vehicles?action=add' },
-    ],
-  },
+  { id: 'vehicles', label: 'Vehicles', icon: Car, href: '/vehicles' },
   { id: 'deliveries', label: 'Deliveries', icon: Package, href: '/deliveries' },
   { id: 'maintenance', label: 'Maintenance', icon: Wrench, href: '/maintenance' },
   { id: 'team', label: 'Team', icon: Users, href: '/team' },
   { id: 'clients', label: 'Clients', icon: Building, href: '/clients' },
-  { id: 'sop', label: 'SOPs & Procedures', icon: BookOpen, href: '/sop' },
-  { id: 'vending', label: 'Vending Machines', icon: ShoppingCart, href: '/vending-machines' },
-  { id: 'reports', label: 'Reports', icon: ClipboardList, href: '/reports' },
-  { id: 'analytics', label: 'Analytics', icon: BarChart3, href: '/analytics' },
 ]
-
-/** Platform administration, shown only to platform admins (user role "admin"), never to team roles. */
-const adminNavItem: NavItem = {
-  id: 'admin',
-  label: 'Admin',
-  icon: ShieldCheck,
-  children: [
-    { id: 'admin-launch', label: 'Launch readiness', href: '/admin/launch' },
-    { id: 'admin-users', label: 'Customers & users', href: '/admin/users' },
-    { id: 'admin-settings', label: 'Platform settings', href: '/admin/settings' },
-    { id: 'admin-email', label: 'Email delivery', href: '/admin/email-delivery' },
-    { id: 'admin-ai', label: 'AI health', href: '/admin/ai-health' },
-    { id: 'admin-pilot', label: 'Pilot', href: '/admin/pilot' },
-  ],
-}
 
 interface BottomTabBarProps {
   role: string | undefined
@@ -103,21 +63,19 @@ const BottomTabBar: React.FC<BottomTabBarProps> = ({ role, currentPath, onOpenSi
       { href: '/dashboard', icon: LayoutDashboard, label: 'Home' },
       { href: '/maintenance', icon: Wrench, label: 'Tasks' },
       { href: '/vehicles', icon: Car, label: 'Vehicles' },
-      { href: '/analytics', icon: BarChart3, label: 'Reports' },
       { href: '#more', icon: MoreHorizontal, label: 'More' },
     ],
     finance: [
       { href: '/dashboard', icon: LayoutDashboard, label: 'Home' },
-      { href: '/analytics', icon: BarChart3, label: 'Reports' },
       { href: '/team', icon: Users, label: 'Team' },
-      { href: '/settings', icon: Settings, label: 'Settings' },
+      { href: '/settings/profile', icon: Settings, label: 'Settings' },
       { href: '#more', icon: MoreHorizontal, label: 'More' },
     ],
     default: [
       { href: '/dashboard', icon: LayoutDashboard, label: 'Home' },
       { href: '/vehicles', icon: Car, label: 'Vehicles' },
       { href: '/deliveries', icon: Package, label: 'Deliveries' },
-      { href: '/analytics', icon: BarChart3, label: 'Analytics' },
+      { href: '/maintenance', icon: Wrench, label: 'Maintenance' },
       { href: '#more', icon: MoreHorizontal, label: 'More' },
     ],
   }
@@ -183,20 +141,6 @@ interface DashboardLayoutProps {
   breadcrumbs?: { label: string; href?: string }[]
 }
 
-interface SearchResultItem {
-  id: string
-  name?: string
-  customer?: string
-  vehicle?: string
-  vehicleName?: string
-  type?: string
-  address?: string
-  location?: string
-  driver?: string
-}
-
-type SearchResults = Record<'vehicles' | 'deliveries' | 'clients' | 'maintenance', SearchResultItem[]>
-
 export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   children,
   title,
@@ -207,49 +151,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   const { data: session } = useSession()
   const router = useRouter()
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  // Open the Admin section when an admin page is showing, so the current page stays visible in the menu.
-  const [expandedSections, setExpandedSections] = useState<string[]>(() =>
-    router.asPath.startsWith('/admin') ? ['vehicles', 'admin'] : ['vehicles']
-  )
-  const isPlatformAdmin = String(session?.user?.role ?? '').toLowerCase() === 'admin'
-  const visibleNavItems = isPlatformAdmin ? [...navItems, adminNavItem] : navItems
   const [userMenuOpen, setUserMenuOpen] = useState(false)
-  const [searchOpen, setSearchOpen] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [searchResults, setSearchResults] = useState<SearchResults | null>(null)
-  const [searchDropOpen, setSearchDropOpen] = useState(false)
-  const searchRef = useRef<HTMLDivElement>(null)
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-
-  const doSearch = (q: string) => {
-    setSearchQuery(q)
-    clearTimeout(debounceRef.current)
-    if (q.length < 2) {
-      setSearchResults(null)
-      setSearchDropOpen(false)
-      return
-    }
-    debounceRef.current = setTimeout(async () => {
-      try {
-        const r = await fetch('/api/search?q=' + encodeURIComponent(q))
-        if (r.ok) {
-          setSearchResults((await r.json()) as SearchResults)
-          setSearchDropOpen(true)
-        }
-      } catch {}
-    }, 300)
-  }
-
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
-        setSearchDropOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [])
-
   // Lock body scroll when mobile sidebar is open
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -274,12 +176,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     }
   }, [userMenuOpen])
 
-  const toggleSection = (id: string) =>
-    setExpandedSections((p) => (p.includes(id) ? p.filter((i) => i !== id) : [...p, id]))
-
   const isActive = (item: NavItem) => {
     if (item.href) return router.asPath === item.href || router.asPath.startsWith(item.href)
-    if (item.children) return item.children.some((c) => router.asPath === c.href)
     return false
   }
 
@@ -319,71 +217,21 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
         <nav className="flex-1 overflow-y-auto py-4 px-3">
           <div className="space-y-1">
-            {visibleNavItems.map((item) => {
+            {navItems.map((item) => {
               const Icon = item.icon
               const active = isActive(item)
-              const hasChildren = !!item.children?.length
-              const expanded = expandedSections.includes(item.id)
               return (
                 <div key={item.id}>
-                  {hasChildren ? (
-                    <>
-                      <button
-                        onClick={() => toggleSection(item.id)}
-                        className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${active ? 'bg-blue-50 text-blue-900' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
-                      >
-                        <div className="flex items-center space-x-3">
-                          <Icon className={`h-5 w-5 ${active ? 'text-blue-600' : 'text-slate-400'}`} />
-                          <span>{item.label}</span>
-                        </div>
-                        <ChevronDown className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`} />
-                      </button>
-                      {expanded && item.children && (
-                        <div className="mt-1 ml-4 pl-4 border-l border-slate-200 space-y-1">
-                          {item.children.map((child) => (
-                            <Link
-                              key={child.id}
-                              href={child.href}
-                              className={`block px-3 py-2 rounded-lg text-sm transition-colors ${router.asPath === child.href ? 'bg-blue-50 text-blue-900 font-medium' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
-                            >
-                              {child.label}
-                            </Link>
-                          ))}
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <Link
-                      href={item.href || '#'}
-                      className={`flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${active ? 'bg-blue-50 text-blue-900' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
-                    >
-                      <Icon className={`h-5 w-5 ${active ? 'text-blue-600' : 'text-slate-400'}`} />
-                      <span>{item.label}</span>
-                    </Link>
-                  )}
+                  <Link
+                    href={item.href || '#'}
+                    className={`flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${active ? 'bg-blue-50 text-blue-900' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
+                  >
+                    <Icon className={`h-5 w-5 ${active ? 'text-blue-600' : 'text-slate-400'}`} />
+                    <span>{item.label}</span>
+                  </Link>
                 </div>
               )
             })}
-          </div>
-
-          <div className="mt-8 pt-6 border-t border-slate-200">
-            <p className="px-3 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Resources</p>
-            <div className="space-y-1">
-              <Link
-                href="/help"
-                className="flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-              >
-                <FileText className="h-5 w-5 text-slate-400" />
-                <span>Documentation</span>
-              </Link>
-              <Link
-                href="/help"
-                className="flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-              >
-                <HelpCircle className="h-5 w-5 text-slate-400" />
-                <span>Help Center</span>
-              </Link>
-            </div>
           </div>
         </nav>
 
@@ -410,11 +258,18 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             {userMenuOpen && (
               <div className="absolute bottom-full left-0 right-0 mb-2 bg-white dark:bg-slate-800 rounded-lg shadow-lg border border-slate-200 dark:border-slate-700 py-1">
                 <Link
-                  href="/settings"
+                  href="/settings/profile"
                   className="flex items-center space-x-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-100"
                 >
                   <Settings className="h-4 w-4" />
                   <span>Settings</span>
+                </Link>
+                <Link
+                  href="/settings/security"
+                  className="flex items-center space-x-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  <span>Security</span>
                 </Link>
                 <button
                   onClick={() => signOut({ callbackUrl: '/auth/login' })}
@@ -438,7 +293,6 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
       {/* Main content */}
       <div className="lg:ml-72 min-h-screen flex flex-col">
-        <PlanBanner />
         {/* Top header */}
         <header className="sticky top-0 z-30 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
           <div className="h-16 flex items-center justify-between px-4 sm:px-6 lg:px-8">
@@ -469,85 +323,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             </div>
             <div className="flex items-center space-x-2 sm:space-x-4">
               <WorkspaceSwitcher />
-              <div className="hidden md:block">
-                <div className="relative" ref={searchRef}>
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                  <input
-                    type="text"
-                    placeholder="Search vehicles, deliveries, clients..."
-                    value={searchQuery}
-                    onChange={(e) => doSearch(e.target.value)}
-                    onFocus={() => searchQuery.length >= 2 && setSearchDropOpen(true)}
-                    className="w-64 pl-10 pr-4 py-2 bg-slate-100 border-0 rounded-lg text-sm focus:ring-2 focus:ring-blue-900 focus:bg-white transition-all"
-                  />
-                  {searchDropOpen && searchResults && (
-                    <div className="absolute top-full left-0 mt-1 w-80 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-100 dark:border-slate-700 z-50 overflow-hidden">
-                      {(['vehicles', 'deliveries', 'clients', 'maintenance'] as const).map((cat) => {
-                        const items = searchResults[cat] ?? []
-                        if (!items.length) return null
-                        const hrefs: Record<string, string> = {
-                          vehicles: '/vehicles',
-                          deliveries: '/deliveries',
-                          clients: '/clients',
-                          maintenance: '/maintenance',
-                        }
-                        return (
-                          <div key={cat}>
-                            <p className="px-3 pt-2 pb-1 text-xs font-semibold text-slate-400 uppercase tracking-wide">
-                              {cat}
-                            </p>
-                            {items.map((item) => (
-                              <a
-                                key={item.id}
-                                href={hrefs[cat]}
-                                onClick={() => setSearchDropOpen(false)}
-                                className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 text-sm text-slate-700"
-                              >
-                                <span className="font-medium">
-                                  {item.name || item.customer || item.vehicle || item.vehicleName || item.type}
-                                </span>
-                                {(item.address || item.location || item.driver) && (
-                                  <span className="text-slate-400 text-xs truncate">
-                                    {item.address || item.location || item.driver}
-                                  </span>
-                                )}
-                              </a>
-                            ))}
-                          </div>
-                        )
-                      })}
-                      {(['vehicles', 'deliveries', 'clients', 'maintenance'] as const).every(
-                        (c) => !searchResults[c]?.length
-                      ) && (
-                        <p className="px-3 py-4 text-sm text-slate-400 text-center">No results for "{searchQuery}"</p>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-              <button
-                onClick={() => setSearchOpen(!searchOpen)}
-                className="md:hidden p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg"
-              >
-                <Search className="h-5 w-5" />
-              </button>
-              <NotificationBell />
               {actions && <div className="hidden sm:flex items-center space-x-2">{actions}</div>}
             </div>
           </div>
-          {searchOpen && (
-            <div className="md:hidden px-4 pb-4">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Search..."
-                  autoFocus
-                  className="w-full pl-10 pr-4 py-2 bg-slate-100 border-0 rounded-lg text-sm focus:ring-2 focus:ring-blue-900"
-                />
-              </div>
-            </div>
-          )}
         </header>
 
         {/* Page header */}

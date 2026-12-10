@@ -1,5 +1,5 @@
 type Tenant = { ownerId: string; teamId: string | null }
-type Db = { user: { findFirst(args: unknown): Promise<{ id: string; name: string | null } | null> } }
+type Db = { user: { findFirst(args: unknown): Promise<{ id: string; name: string | null; email: string } | null> } }
 
 export async function resolveDriverAssignment(db: Db, tenant: Tenant, value: unknown) {
   if (value === null || value === undefined || value === '') return { assignedDriverId: null, driver: null }
@@ -14,7 +14,7 @@ export async function resolveDriverAssignment(db: Db, tenant: Tenant, value: unk
         ],
       }
     : { id: value }
-  const user = await db.user.findFirst({ where, select: { id: true, name: true } })
+  const user = await db.user.findFirst({ where, select: { id: true, name: true, email: true } })
   if (!user) throw new Error('INVALID_DRIVER_ASSIGNMENT')
-  return { assignedDriverId: user.id, driver: user.name }
+  return { assignedDriverId: user.id, driver: user.name?.trim() || user.email }
 }

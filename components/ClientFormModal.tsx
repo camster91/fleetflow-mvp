@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Building, User, MapPin, Phone, Mail, Clock, FileText, Star, Navigation, Camera, Lock } from 'lucide-react'
+import { Building, User, MapPin, Phone, Mail, Star, Navigation, Lock } from 'lucide-react'
 import FormModal from './FormModal'
 import AutocompleteInput from './AutocompleteInput'
 import * as dataService from '../services/dataServiceWithSync'

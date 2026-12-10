@@ -22,7 +22,7 @@ const content = {
       'Which team changes unblock work?',
     ],
     actions: [
-      ['Review fleet risks', '/intelligence'],
+      ['Review maintenance', '/maintenance'],
       ['Add vehicle', '/vehicles'],
       ['Manage team', '/team'],
     ],
@@ -40,19 +40,17 @@ const content = {
     ],
   },
   maintenance: {
-    decisions: ['Which work is overdue?', 'Which vehicle is highest priority?', 'Which procedure applies?'],
+    decisions: ['Which work is overdue?', 'Which vehicle is highest priority?'],
     actions: [
       ['Update work orders', '/maintenance'],
       ['Review maintenance schedule', '/maintenance'],
-      ['Open service procedures', '/sop'],
     ],
   },
   driver: {
-    decisions: ['What is my next assigned stop?', 'Does my vehicle need attention?', 'Which safety procedure applies?'],
+    decisions: ['What is my next assigned stop?', 'Does my vehicle need attention?'],
     actions: [
       ['Open my deliveries', '/deliveries'],
       ['View my assigned vehicle', '/vehicles'],
-      ['Open safety procedures', '/sop'],
     ],
   },
   viewer: {

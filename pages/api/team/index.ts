@@ -1,5 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next'
 import { prisma } from '../../../lib/prisma'
+import { runWrites } from '../../../lib/runWrites'
 import {
   requireSession,
   requireTenantContext,
@@ -133,14 +134,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     try {
-      await prisma.$transaction(async (tx) => {
-        await tx.teamMember.update({ where: { id: memberId }, data: { role } })
+      await runWrites(async (tx) => {
         if (ctx.member.role === 'DRIVER' && role !== 'DRIVER')
           await clearDriverAssignments(tx, ctx.member.teamId, ctx.member.userId, {
             actorId: userId,
             actorName: session.user.name,
             actorRole: assignerRole,
           })
+        await tx.teamMember.update({ where: { id: memberId }, data: { role } })
       })
       return res.json({ success: true })
     } catch {
@@ -176,7 +177,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     try {
-      await prisma.$transaction(async (tx) => {
+      await runWrites(async (tx) => {
         await clearDriverAssignments(tx, ctx.member.teamId, ctx.member.userId, {
           actorId: userId,
           actorName: session.user.name,

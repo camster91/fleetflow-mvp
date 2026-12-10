@@ -11,7 +11,6 @@ jest.mock('@/lib/prisma', () => ({
     $transaction: jest.fn(),
   },
 }))
-jest.mock('@/lib/notifications', () => ({ createNotification: jest.fn() }))
 jest.mock('@/lib/email.server', () => ({
   notifyDeliveryAssigned: jest.fn(() => Promise.resolve()),
   notifyDeliveryStatus: jest.fn(() => Promise.resolve()),

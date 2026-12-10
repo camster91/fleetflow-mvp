@@ -1,5 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next'
 import { prisma } from '../../../../lib/prisma'
+import { runWrites } from '../../../../lib/runWrites'
 import { dbToDelivery, logActivity } from '../../../../lib/fleet'
 import { requireTenantContext, assertSameOrigin } from '../../../../lib/apiAuth'
 import { canManageDeliveries } from '../../../../lib/permissions'
@@ -36,7 +37,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   })
   if (!delivery) return res.status(404).json({ error: 'Not found' })
 
-  const updated = await prisma.$transaction(async (tx) => {
+  const updated = await runWrites(async (tx) => {
     const transition = applyDeliveryStatusTransition(delivery, { status, notes: parsed.data.notes }, new Date())
     const updatedDelivery = await tx.delivery.update({
       where: { id },

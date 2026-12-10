@@ -23,8 +23,8 @@ describe('dashboard client contract', () => {
           .success
       ).toBe(false)
   )
-  it('rejects missing, extra, or non-three operational guidance', () => {
-    expect(dashboardContractSchema.safeParse({ ...base, decisions: ['One'] }).success).toBe(false)
+  it('rejects missing, extra, or too much operational guidance', () => {
+    expect(dashboardContractSchema.safeParse({ ...base, decisions: [] }).success).toBe(false)
     expect(dashboardContractSchema.safeParse({ ...base, extra: true }).success).toBe(false)
     expect(dashboardContractSchema.safeParse({ ...base, actions: [] }).success).toBe(false)
   })

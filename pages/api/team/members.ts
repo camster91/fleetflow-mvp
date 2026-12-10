@@ -1,6 +1,7 @@
 import { NextApiRequest, NextApiResponse } from 'next'
 import { getServerSession, authOptions } from '../../../lib/auth'
 import { prisma } from '../../../lib/prisma'
+import { runWrites } from '../../../lib/runWrites'
 import { TeamRole } from '../../../types'
 import { clearDriverAssignments } from '../../../lib/teamDriverCleanup'
 import { assertSameOrigin } from '../../../lib/apiAuth'
@@ -137,18 +138,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           return res.status(403).json({ error: 'Only owner can assign admin role' })
         }
 
-        const updatedMember = await prisma.$transaction(async (tx) => {
-          const updated = await tx.teamMember.update({
-            where: { id: memberId },
-            data: { role: role as string },
-            include: { user: { select: { id: true, name: true, email: true, image: true } } },
-          })
+        const updatedMember = await runWrites(async (tx) => {
           if (member.role === 'DRIVER' && role !== 'DRIVER')
             await clearDriverAssignments(tx, member.teamId, member.userId, {
               actorId: userId,
               actorName: session.user.name,
               actorRole: isOwner ? 'OWNER' : userMembership?.role,
             })
+          const updated = await tx.teamMember.update({
+            where: { id: memberId },
+            data: { role: role as string },
+            include: { user: { select: { id: true, name: true, email: true, image: true } } },
+          })
           return updated
         })
 
@@ -205,19 +206,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           return res.status(403).json({ error: 'Cannot remove owner' })
         }
 
-        await prisma.$transaction(async (tx) => {
+        await runWrites(async (tx) => {
           await clearDriverAssignments(tx, member.teamId, member.userId, {
             actorId: userId,
             actorName: session.user.name,
             actorRole: isOwner ? 'OWNER' : 'ADMIN',
           })
-          await tx.teamMember.delete({ where: { id: memberId } })
           // A member removed by someone else loses every issued session, so no
           // token minted while they belonged to the team outlives the removal.
           // Leaving a team yourself keeps your own sessions.
           if (member.userId && !isSelf) {
             await tx.user.update({ where: { id: member.userId }, data: { tokenVersion: { increment: 1 } } })
           }
+          await tx.teamMember.delete({ where: { id: memberId } })
         })
 
         return res.status(200).json({ success: true })

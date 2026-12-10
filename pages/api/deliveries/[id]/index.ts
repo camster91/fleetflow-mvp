@@ -1,7 +1,7 @@
 import { NextApiRequest, NextApiResponse } from 'next'
 import { prisma } from '../../../../lib/prisma'
+import { runWrites } from '../../../../lib/runWrites'
 import { dbToDelivery, deliveryToDb, logActivity, mergeDeliveryUpdate } from '../../../../lib/fleet'
-import { createNotification } from '../../../../lib/notifications'
 import { notifyDeliveryAssigned, notifyDeliveryStatus } from '../../../../lib/email.server'
 import { requireTenantContext, assertSameOrigin } from '../../../../lib/apiAuth'
 import { canAssignDrivers, canManageDeliveries, canViewDeliveries } from '../../../../lib/permissions'
@@ -59,7 +59,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     const { ownerId: _ownerId, ...fields } = deliveryToDb(merged, tenant.ownerId)
     const wasCompleted = body.status === 'delivered' && existing.status !== 'delivered'
 
-    const delivery = await prisma.$transaction(async (tx) => {
+    const delivery = await runWrites(async (tx) => {
       const updated = await tx.delivery.update({ where: { id }, data: { ...fields, ...assignment } })
       if (body.status && body.status !== existing.status) {
         await tx.deliveryEvent.create({
@@ -95,13 +95,6 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         },
       })
       if (driverUser) {
-        await createNotification({
-          userId: driverUser.id,
-          type: 'SYSTEM',
-          title: 'New Delivery Assignment',
-          message: `You have been assigned a delivery for "${delivery.customer}"`,
-          data: { deliveryId: delivery.id, customer: delivery.customer },
-        })
         if (driverUser.email) {
           notifyDeliveryAssigned(
             delivery,
@@ -115,13 +108,6 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
     // Notify owner when delivery is completed
     if (wasCompleted) {
-      await createNotification({
-        userId: existing.ownerId,
-        type: 'SYSTEM',
-        title: 'Delivery Completed',
-        message: `Delivery for "${delivery.customer}" has been marked as delivered`,
-        data: { deliveryId: delivery.id, customer: delivery.customer },
-      })
       const owner = await prisma.user.findUnique({ where: { id: existing.ownerId } })
       if (owner?.email) {
         notifyDeliveryStatus(delivery, [owner.email], 'admin').catch(console.error)
@@ -135,7 +121,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (!canManageDeliveries(tenant.role)) return res.status(403).json({ error: 'Forbidden' })
     const delivery = await prisma.delivery.findFirst({ where: scopedWhere })
     if (!delivery) return res.status(404).json({ error: 'Not found' })
-    await prisma.$transaction(async (tx) => {
+    await runWrites(async (tx) => {
       await tx.delivery.delete({ where: { id } })
       await logActivity(tx, {
         userId,

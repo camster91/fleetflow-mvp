@@ -68,9 +68,7 @@ export default function ProfileSettingsPage() {
   }
 
   return (
-    <DashboardLayout
-      breadcrumbs={[{ label: 'Dashboard', href: '/' }, { label: 'Settings', href: '/settings' }, { label: 'Profile' }]}
-    >
+    <DashboardLayout breadcrumbs={[{ label: 'Dashboard', href: '/' }, { label: 'Settings' }, { label: 'Profile' }]}>
       <PageHeader title="Profile Settings" subtitle="Manage your personal information and preferences" />
 
       <div className="max-w-3xl">

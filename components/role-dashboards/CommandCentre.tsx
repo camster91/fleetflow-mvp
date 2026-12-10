@@ -12,7 +12,6 @@ export interface CommandCentreProps extends CommandCentreData {
   actions: Array<{ label: string; href: string }>
   availability: Record<'vehicles' | 'deliveries' | 'maintenance', boolean>
   totals: Record<'vehicles' | 'deliveries' | 'maintenance', number | null>
-  onboardingCompleted: boolean
   /** Sources the role may not view; not an outage. */ restricted?: Partial<
     Record<'vehicles' | 'deliveries' | 'maintenance', boolean>
   >
@@ -133,28 +132,11 @@ export function FleetTotals({ totals, restricted }: Pick<CommandCentreProps, 'to
   )
 }
 
-function recordFirstUsefulAction() {
-  if (typeof window === 'undefined') return
-  if (process.env.NODE_ENV === 'test') return
-  const keyName = 'fleetvera_pilot_session'
-  let sessionKey = window.sessionStorage.getItem(keyName)
-  if (!sessionKey) {
-    sessionKey = crypto.randomUUID().replace(/-/g, '')
-    window.sessionStorage.setItem(keyName, sessionKey)
-  }
-  void fetch('/api/pilot/events', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ eventType: 'FIRST_USEFUL_ACTION', sessionKey }),
-  }).catch(() => undefined)
-}
-
 export function DecisionActions({ decisions, actions }: Pick<CommandCentreProps, 'decisions' | 'actions'>) {
   return (
     <section className="grid gap-4 lg:grid-cols-2">
       <div className="rounded-xl border bg-white p-4">
-        <h2 className="text-lg font-semibold">Top three decisions</h2>
+        <h2 className="text-lg font-semibold">Key questions</h2>
         <ol className="mt-3 list-decimal space-y-2 pl-5">
           {decisions.map((item) => (
             <li key={item}>{item}</li>
@@ -163,13 +145,12 @@ export function DecisionActions({ decisions, actions }: Pick<CommandCentreProps,
       </div>
       {actions.length > 0 && (
         <div className="rounded-xl border bg-white p-4">
-          <h2 className="text-lg font-semibold">Top three actions</h2>
+          <h2 className="text-lg font-semibold">Quick actions</h2>
           <div className="mt-3 grid gap-3">
             {actions.map((item) => (
               <a
                 key={item.label}
                 href={item.href}
-                onClick={recordFirstUsefulAction}
                 className="flex min-h-[44px] items-center rounded-lg border px-4 font-medium"
               >
                 {item.label}

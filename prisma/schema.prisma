@@ -3,7 +3,6 @@
 
 generator client {
   provider      = "prisma-client-js"
-  binaryTargets = ["native", "linux-musl", "linux-musl-openssl-3.0.x"]
 }
 
 // The connection URL lives in prisma.config.ts (Prisma 7). Production uses
@@ -63,30 +62,20 @@ model User {
   notificationPreferences String? @default("{}")
 
   // Session management
-  sessions Session[]
-  accounts Account[]
 
   // Login history for security audit
-  loginHistory LoginHistory[]
-  passwordHistory PasswordHistory[]
 
   // Teams - User can own multiple teams and be member of multiple teams
   ownedTeams Team[]
   teamMemberships TeamMember[]
 
   // Notifications
-  notifications Notification[]
 
   // API Keys
-  apiKeys ApiKey[]
 
   // Subscription
-  subscription Subscription?
-  workspaceRetention WorkspaceRetention?
-  invoices Invoice[]
 
   // User data (vehicles, deliveries, etc.)
-  userData UserData[]
   
   // Owned business data
   vehicles Vehicle[]
@@ -95,58 +84,10 @@ model User {
   assignedDeliveries Delivery[] @relation("DeliveryAssignedDriver")
   maintenanceTasks MaintenanceTask[]
   clients Client[]
-  sopCategories SOPCategory[]
-  vendingMachines VendingMachine[]
-  announcements   Announcement[]
-  taskShareLinks TaskShareLink[]
-  intelligenceFindings IntelligenceFinding[]
-    intelligenceRuns IntelligenceRun[]
-    ownedMaintenanceRiskFeedback MaintenanceRiskFeedback[] @relation("MaintenanceRiskFeedbackOwner")
-    submittedMaintenanceRiskFeedback MaintenanceRiskFeedback[] @relation("MaintenanceRiskFeedbackSubmitter")
-  documents DocumentUpload[] @relation("DocumentOwner")
-  uploadedDocuments DocumentUpload[] @relation("DocumentUploader")
-  confirmedDocumentExecutions DocumentExecution[] @relation("DocumentConfirmer")
-  expenses ExpenseRecord[]
-  integrationConnections IntegrationConnection[]
 
   @@index([email])
   @@index([googleId])
   @@index([microsoftId])
-}
-
-model Account {
-  id                String  @id @default(cuid())
-  userId            String
-  type              String
-  provider          String
-  providerAccountId String
-  refresh_token     String?
-  access_token      String?
-  expires_at        Int?
-  token_type        String?
-  scope             String?
-  id_token          String?
-  session_state     String?
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([provider, providerAccountId])
-  @@index([userId])
-}
-
-model Session {
-  id           String   @id @default(cuid())
-  sessionToken String   @unique
-  userId       String
-  expires      DateTime
-  // Track device info for session management
-  deviceInfo   String?
-  ipAddress    String?
-  lastActiveAt DateTime @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
 }
 
 model VerificationToken {
@@ -155,34 +96,6 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
-}
-
-// Login history for security audit trail
-model LoginHistory {
-  id        String   @id @default(cuid())
-  userId    String
-  timestamp DateTime @default(now())
-  ipAddress String?
-  userAgent String?
-  success   Boolean
-  failureReason String?
-  
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@index([timestamp])
-  @@index([userId, timestamp])
-}
-
-// Password history to prevent reuse
-model PasswordHistory {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  password  String   // Hashed password
-  createdAt DateTime @default(now())
-
-  @@index([userId])
 }
 
 // Team Management
@@ -198,15 +111,6 @@ model Team {
   deliveries   Delivery[]
   maintenanceTasks MaintenanceTask[]
   clients      Client[]
-  sopCategories SOPCategory[]
-  vendingMachines VendingMachine[]
-  announcements   Announcement[]
-  intelligenceFindings IntelligenceFinding[]
-    intelligenceRuns IntelligenceRun[]
-    maintenanceRiskFeedback MaintenanceRiskFeedback[]
-  documents DocumentUpload[]
-  expenses ExpenseRecord[]
-  integrationConnections IntegrationConnection[]
   
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -219,7 +123,7 @@ model Team {
   branding      String?  // Custom colors, etc. (JSON string)
   timeZone      String   @default("America/Toronto") // IANA zone for server-side "today"
 
-  @@index([ownerId])
+  @@unique([ownerId]) // one team per owner; also stops a double submit creating two
 }
 
 model TeamMember {
@@ -239,179 +143,6 @@ model TeamMember {
   @@index([teamId])
   @@index([userId])
   @@index([inviteeEmail])
-}
-
-// Notifications System
-model Notification {
-  id          String   @id @default(cuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type        String   // MAINTENANCE_DUE, VEHICLE_ALERT, TEAM_INVITE, BILLING, SYSTEM, SECURITY
-  title       String
-  message     String
-  data        String?  // Flexible data storage (JSON string)
-  read        Boolean  @default(false)
-  readAt      DateTime?
-  createdAt   DateTime @default(now())
-
-  @@index([userId])
-  @@index([userId, read])
-  @@index([createdAt])
-}
-
-// API Keys for integrations
-model ApiKey {
-  id          String   @id @default(cuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name        String
-  key         String   @unique
-  scopes      String   @default("")
-  lastUsedAt  DateTime?
-  createdAt   DateTime @default(now())
-  revokedAt   DateTime?
-
-  @@index([userId])
-}
-
-model ApiRateLimit {
-  keyId       String
-  bucketStart DateTime
-  count       Int      @default(0)
-
-  @@id([keyId, bucketStart])
-  @@index([bucketStart])
-}
-
-// Subscription & Billing Models
-model Subscription {
-  id                    String    @id @default(cuid())
-  userId                String    @unique
-  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  stripeCustomerId      String?   @unique
-  stripeSubscriptionId  String?   @unique
-  stripePriceId         String?
-  plan                  String    @default("PER_USER") // PER_USER, UNLIMITED
-  status                String    @default("TRIAL")   // TRIAL, ACTIVE, CANCELLED, PAST_DUE, UNPAID
-  trialEndsAt           DateTime?
-  currentPeriodStart    DateTime?
-  currentPeriodEnd      DateTime?
-  cancelAtPeriodEnd     Boolean   @default(false)
-  pastDueSince          DateTime? // first failed payment in the current past-due run; starts the 7-day grace (#150)
-  stripeLastEventId     String?
-  stripeLastEventCreated Int?
-  createdAt             DateTime  @default(now())
-  updatedAt             DateTime  @updatedAt
-
-  @@index([userId])
-  @@index([stripeCustomerId])
-  @@index([stripeSubscriptionId])
-  @@index([status])
-}
-
-model Invoice {
-  id              String   @id @default(cuid())
-  userId          String
-  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  stripeInvoiceId String   @unique
-  amount          Int      // Stripe minor units (for example cents)
-  currency        String   @default("USD")
-  status          String
-  invoicePdf      String?
-  createdAt       DateTime @default(now())
-  periodStart     DateTime
-  periodEnd       DateTime
-
-  @@index([userId])
-  @@index([stripeInvoiceId])
-  @@index([createdAt])
-}
-
-model StripeWebhookEvent {
-  id          String   @id
-  type        String
-  processedAt DateTime @default(now())
-
-  @@index([processedAt])
-}
-
-model IntelligenceFinding {
-  id          String   @id
-  ownerId     String
-  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  teamId      String?
-  team        Team?    @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  type        String
-  severity    String
-  confidence  Float
-  score       Int
-  ruleVersion String
-  title       String
-  explanation String
-  evidence    String
-  action      String?
-  actionUrl   String?
-  status      String   @default("OPEN")
-  feedback    String?
-  generatedAt DateTime @default(now())
-  expiresAt   DateTime?
-  resolvedAt  DateTime?
-
-  @@index([ownerId, teamId, status, severity])
-  @@index([ownerId, teamId, score(sort: Desc), id])
-  @@index([ownerId, teamId, status, score(sort: Desc), id])
-  @@index([expiresAt])
-}
-
-model IntelligenceRun {
-  id                     String   @id
-  ownerId                String
-  owner                  User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  teamId                 String?
-  team                   Team?    @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  generatedAt            DateTime @default(now())
-  sourceComplete         Boolean
-  findingsComplete       Boolean
-  reconciliationComplete Boolean
-  evidenceComplete       Boolean
-  findingTotal           Int
-  sourceCounts           String
-
-  @@index([ownerId, teamId])
-  @@index([generatedAt])
-}
-
-model MaintenanceRiskFeedback {
-  id              String   @id @default(cuid())
-  ownerId         String
-  owner           User     @relation("MaintenanceRiskFeedbackOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-  teamId          String?
-  team            Team?    @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  vehicleId       String
-  vehicle         Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
-  rubricVersion   String
-  scoreSnapshot   Int
-  bandSnapshot    String
-  sourceComplete  Boolean
-  completenessPercent Int
-  helpful         Boolean
-  actionTaken     Boolean
-  outcomeCategory String?
-  notes           String?
-  consentedAt     DateTime
-  submittedById   String
-  submittedBy     User     @relation("MaintenanceRiskFeedbackSubmitter", fields: [submittedById], references: [id], onDelete: Cascade)
-  scopeKey        String
-  idempotencyKey  String
-  requestHash     String
-  createdAt       DateTime @default(now())
-  expiresAt       DateTime
-
-  @@unique([submittedById, scopeKey, idempotencyKey], map: "MaintenanceRiskFeedback_submit_scope_idem_key")
-  @@index([ownerId, teamId, vehicleId, createdAt])
-  @@index([rubricVersion, createdAt])
-  @@index([submittedById, createdAt])
-  @@index([expiresAt])
 }
 
 // Stored create responses for Idempotency-Key replay (lib/idempotency.ts).
@@ -462,8 +193,6 @@ model Vehicle {
   // Related data
   deliveries      Delivery[]
   maintenanceTasks MaintenanceTask[]
-    expenses ExpenseRecord[]
-    maintenanceRiskFeedback MaintenanceRiskFeedback[]
   
   // Timestamps
   createdAt       DateTime @default(now())
@@ -585,7 +314,6 @@ model MaintenanceTask {
   owner             User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   teamId            String?
   team              Team?    @relation(fields: [teamId], references: [id], onDelete: NoAction)
-  shareLinks        TaskShareLink[]
   
   // Parts needed (JSON string)
   partsNeeded       String?  // JSON string: string[]
@@ -663,85 +391,6 @@ model Client {
   @@index([name])
 }
 
-model SOPCategory {
-  id                String   @id @default(cuid())
-  name              String
-  description       String?
-  
-  // Relationships
-  ownerId           String
-  owner             User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  teamId            String?
-  team              Team?    @relation(fields: [teamId], references: [id], onDelete: NoAction)
-  
-  // Count (denormalized for performance)
-  documentCount     Int      @default(0)
-  
-  // Timestamps
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-  lastUpdated       DateTime @default(now())
-  
-  // Indexes
-  @@index([ownerId])
-  @@index([teamId])
-  @@index([name])
-}
-
-model VendingMachine {
-  id                String   @id @default(cuid())
-  name              String
-  location          String
-  status            String   @default("active") // active, maintenance, out-of-service
-  lastService       DateTime?
-  nextService       DateTime?
-  
-  // Details
-  machineType       String?
-  serialNumber      String?
-  notes             String?
-  
-  // Relationships
-  ownerId           String
-  owner             User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  teamId            String?
-  team              Team?    @relation(fields: [teamId], references: [id], onDelete: NoAction)
-  
-  // Notes (JSON string)
-  driverNotes       String?  // JSON string: VendingMachineNote[]
-  
-  // Timestamps
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-  
-  // Indexes
-  @@index([ownerId])
-  @@index([teamId])
-  @@index([status])
-  @@index([location])
-}
-
-// Simple key-value store for user data (temporary solution for persistence)
-model UserData {
-  id                String   @id @default(cuid())
-  userId            String
-  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  dataType          String   // 'vehicles', 'deliveries', 'maintenance', 'clients', 'sop', 'vending-machines'
-  data              String   // JSON string of the data
-  version           Int      @default(1)
-  
-  // Timestamps
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-  
-  // Unique constraint: one data type per user
-  @@unique([userId, dataType])
-  
-  // Indexes
-  @@index([userId])
-  @@index([dataType])
-}
-
 // Activity / audit log for the activity feed
 model AuditLog {
   id          String   @id @default(cuid())
@@ -763,454 +412,3 @@ model AuditLog {
   @@index([createdAt])
 }
 
-// Durable single-use receipt for a confirmed assistant action. The unique
-// signed-preview nonce is required to make retries and concurrent submits safe.
-model ActionExecution {
-  id              String   @id @default(cuid())
-  previewNonce    String   @unique
-  ownerId         String
-  teamId          String?
-  proposerId      String
-  confirmerId     String
-  sourceFindingId String?
-  actionType      String
-  result          String
-  createdAt       DateTime @default(now())
-
-  @@index([ownerId, teamId, createdAt])
-  @@index([proposerId, createdAt])
-  @@index([confirmerId, createdAt])
-  @@index([sourceFindingId])
-  @@index([teamId, createdAt])
-}
-
-model DocumentUpload {
-  id            String   @id @default(cuid())
-  ownerId       String
-  owner         User     @relation("DocumentOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-  teamId        String?
-  team          Team?    @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  scopeKey      String
-  uploadedById  String?
-  uploadedBy    User?    @relation("DocumentUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
-  uploadedBySnapshot String
-  originalName  String
-  mimeType      String
-  byteSize      Int
-  contentSha256 String
-  storageKey    String   @unique
-  status        String   @default("UPLOADED")
-  scanStatus    String
-  extraction    String?
-  reviewDraft   String?
-  revision      Int      @default(1)
-  extractedAt   DateTime?
-  expiresAt     DateTime
-  deletedAt     DateTime?
-  cleanupToken  String?
-  cleanupClaimedAt DateTime?
-  processingToken String?
-  processingLeaseUntil DateTime?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  executions    DocumentExecution[]
-  expenses      ExpenseRecord[]
-
-  @@unique([scopeKey, contentSha256])
-  @@index([ownerId, teamId, createdAt])
-  @@index([expiresAt, deletedAt])
-  @@index([status, cleanupClaimedAt])
-  @@index([status, processingLeaseUntil])
-  @@index([uploadedById, createdAt])
-}
-
-model DocumentExecution {
-  id          String   @id @default(cuid())
-  documentId  String
-  document    DocumentUpload @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  nonce       String   @unique
-  confirmerId String?
-  confirmer   User?    @relation("DocumentConfirmer", fields: [confirmerId], references: [id], onDelete: SetNull)
-  confirmerSnapshot String
-  entityId    String
-  result      String
-  createdAt   DateTime @default(now())
-
-  @@index([documentId, createdAt])
-  @@index([confirmerId, createdAt])
-}
-
-model ExpenseRecord {
-  id               String   @id @default(cuid())
-  ownerId          String
-  owner            User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  teamId           String?
-  team             Team?    @relation(fields: [teamId], references: [id], onDelete: NoAction)
-  vehicleId        String
-  vehicle          Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
-  vendor           String
-  date             DateTime
-  category         String
-  subtotal         Float?
-  tax              Float?
-  total            Float
-  description      String
-  sourceDocumentId String?
-  sourceDocument   DocumentUpload? @relation(fields: [sourceDocumentId], references: [id], onDelete: SetNull)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-
-  @@index([ownerId, teamId, date])
-  @@index([vehicleId])
-  @@index([sourceDocumentId])
-}
-
-model Announcement {
-  id          String   @id @default(cuid())
-  message     String
-  priority    String   @default("low") // low, normal, high, urgent
-  type        String   @default("general") // system, maintenance, delivery, general
-  category    String?
-  expiresAt   DateTime?
-  actionUrl   String?
-  actionLabel String?
-  author      String?
-  ownerId     String
-  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  teamId      String?
-  team        Team?    @relation(fields: [teamId], references: [id], onDelete: NoAction)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  @@index([ownerId])
-  @@index([teamId])
-  @@index([createdAt])
-}
-
-model TaskShareLink {
-  id        String    @id @default(cuid())
-  token     String    @unique // sha256 hex of the share token; plaintext is never stored
-  taskId    String
-  task      MaintenanceTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  ownerId   String
-  owner     User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  createdAt DateTime  @default(now())
-  expiresAt DateTime
-  revokedAt DateTime?
-  usedAt    DateTime?
-
-  @@index([token])
-  @@index([taskId])
-}
-
-model IntegrationConnection {
-  id                 String   @id @default(cuid())
-  ownerId            String
-  owner              User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  teamId             String?
-  team               Team?    @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  scopeKey           String
-  provider           String
-  generation         Int      @default(1)
-  status             String   @default("DISCONNECTED")
-  credentialEnvelope String?
-  scopes             String   @default("[]")
-  externalAccountRef String?
-  tokenExpiresAt     DateTime?
-  refreshTokenExpiresAt DateTime?
-  revokedAt          DateTime?
-  lastSyncAt         DateTime?
-  nextSyncAt         DateTime?
-  lastErrorCode      String?
-  syncCursor         String?
-  lockToken          String?
-  lockExpiresAt      DateTime?
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
-  oauthStates        IntegrationOAuthState[]
-  syncJobs           IntegrationSyncJob[]
-  records            IntegrationRecord[]
-
-  @@unique([scopeKey, provider])
-  @@index([ownerId, teamId])
-  @@index([status, nextSyncAt])
-}
-
-model IntegrationOAuthState {
-  id                    String   @id @default(cuid())
-  connectionId          String
-  connection            IntegrationConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
-  stateDigest           String   @unique
-  generation            Int
-  redirectPath          String
-  expiresAt             DateTime
-  consumedAt            DateTime?
-  createdAt             DateTime @default(now())
-
-  @@index([connectionId, expiresAt])
-}
-
-model IntegrationSyncJob {
-  id             String   @id @default(cuid())
-  connectionId   String
-  connection     IntegrationConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
-  idempotencyKey String
-  generation     Int
-  lockToken      String
-  lockExpiresAt  DateTime
-  status         String   @default("PENDING")
-  cursorBefore   String?
-  cursorAfter    String?
-  processedCount Int      @default(0)
-  errorCode      String?
-  attemptCount   Int      @default(0)
-  startedAt      DateTime?
-  completedAt    DateTime?
-  createdAt      DateTime @default(now())
-
-  @@unique([connectionId, idempotencyKey])
-  @@index([status, createdAt])
-}
-
-model IntegrationRecord {
-  id             String   @id @default(cuid())
-  connectionId   String
-  connection     IntegrationConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
-  remoteType     String
-  remoteId       String
-  remoteUpdatedAt DateTime?
-  payloadHash    String
-  reviewPayload  String?
-  provenance     String
-  localEntityType String?
-  localEntityId  String?
-  reviewStatus   String   @default("PENDING_REVIEW")
-  conflictReason String?
-  revision       Int      @default(1)
-  outcome        String?
-  attemptCount   Int      @default(0)
-  nextRetryAt    DateTime?
-  lastErrorCode  String?
-  firstSeenAt    DateTime @default(now())
-  lastSeenAt     DateTime @default(now())
-  reviews        IntegrationRecordReview[]
-
-  @@unique([connectionId, remoteType, remoteId])
-  @@index([connectionId, reviewStatus])
-  @@index([localEntityType, localEntityId])
-}
-
-model IntegrationRateLimit {
-  actorId     String
-  scopeKey    String
-  provider    String
-  action      String
-  bucketStart DateTime
-  count       Int      @default(0)
-
-  @@id([actorId, scopeKey, provider, action, bucketStart])
-  @@index([bucketStart])
-}
-
-model IntegrationRecordReview {
-  id               String   @id @default(cuid())
-  recordId         String
-  record           IntegrationRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
-  revision         Int
-  decision         String
-  payloadHash      String
-  payloadSnapshot  String
-  reviewerId       String
-  reviewerSnapshot String
-  mappedVehicleId  String?
-  createdAt        DateTime @default(now())
-
-  @@unique([recordId, revision, decision])
-  @@index([reviewerId, createdAt])
-  @@index([recordId, createdAt])
-}
-
-model AiWorkspaceConfig {
-  id             String   @id @default(cuid())
-  scopeKey       String   @unique
-  ownerId        String
-  teamId         String?
-  enabled        Boolean  @default(false)
-  killSwitch     Boolean  @default(false)
-  retentionDays  Int      @default(30)
-  provider       String   @default("disabled")
-  modelVersion   String   @default("none@v1")
-  configVersion  Int      @default(1)
-  updatedById    String
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  @@index([ownerId, teamId])
-}
-
-model AiControlAudit {
-  id            String   @id @default(cuid())
-  scopeKey      String
-  actorId       String
-  action        String
-  configVersion Int
-  metadata      String
-  createdAt     DateTime @default(now())
-
-  @@index([scopeKey, createdAt])
-  @@index([actorId, createdAt])
-  @@unique([scopeKey, configVersion])
-}
-
-model AiTelemetryBucket {
-  id             String   @id @default(cuid())
-  scopeKey       String
-  bucketStart    DateTime
-  provider       String
-  modelVersion   String
-  status         String
-  errorCode      String   @default("")
-  requestCount   Int      @default(0)
-  latencyTotalMs BigInt   @default(0)
-  inputTokens    BigInt   @default(0)
-  outputTokens   BigInt   @default(0)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  @@unique([scopeKey, bucketStart, provider, modelVersion, status, errorCode], map: "AiTelemetryBucket_scopeKey_bucketStart_provider_modelVersion_st")
-  @@index([scopeKey, bucketStart])
-}
-
-model AiEvaluationRun {
-  id                  String   @id @default(cuid())
-  evaluationVersion   String
-  mode                String
-  configFingerprint   String
-  capturedAt          DateTime
-  provider            String
-  modelVersion        String
-  citationAccuracyBps Int
-  crossTenantFailures Int
-  passed               Boolean
-  score                String
-  createdAt            DateTime @default(now())
-
-  @@index([createdAt])
-  @@index([evaluationVersion, provider, modelVersion])
-}
-
-/// Singleton encrypted transactional-email configuration. The provider secret
-/// is encrypted with the deployment-only EMAIL_CONFIG_ENCRYPTION_KEY and is
-/// never returned from an API.
-model EmailDeliveryConfig {
-  id                String   @id @default("global")
-  provider          String   @default("mailgun")
-  apiKeyEnvelope    String
-  domain            String
-  verifiedDomain    String
-  fromEmail         String
-  configuredById    String
-  configuredAt      DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-}
-
-/// Deployment-wide provider settings a platform admin sets in /admin/settings. Each value is
-/// AES-256-GCM encrypted and bound to its key; admin values override the environment.
-model PlatformSetting {
-  key         String   @id
-  envelope    String
-  updatedById String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-}
-
-/// Consent and status for the limited, controlled Fleetvera pilot. This model
-/// intentionally stores no operational payloads or prompts.
-model PilotEnrollment {
-  id                 String   @id @default(cuid())
-  scopeKey           String   @unique
-  ownerId            String
-  teamId             String?
-  status             String   @default("INVITED")
-  pilotStartsAt      DateTime?
-  pilotEndsAt        DateTime?
-  consentedAt        DateTime?
-  supportOwnerId     String?
-  supportOwnerLabel  String?
-  createdById        String
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
-
-  @@index([ownerId, teamId])
-  @@index([status, pilotEndsAt])
-}
-
-/// Privacy-safe adoption signals. sessionKey is an opaque client-generated
-/// identifier; no prompt, page payload, or free-form content is retained.
-model PilotEvent {
-  id          String   @id @default(cuid())
-  scopeKey    String
-  ownerId     String
-  teamId      String?
-  actorId     String
-  sessionKey  String
-  eventType   String
-  occurredAt  DateTime @default(now())
-  expiresAt   DateTime
-
-  @@index([scopeKey, occurredAt])
-  @@index([actorId, occurredAt])
-  @@index([expiresAt])
-  @@unique([scopeKey, actorId, sessionKey, eventType])
-}
-
-/// Structured, content-free support incident register for pilot exit review.
-model PilotIncident {
-  id          String   @id @default(cuid())
-  scopeKey    String
-  ownerId     String
-  teamId      String?
-  severity    String
-  category    String
-  status      String   @default("OPEN")
-  occurredAt  DateTime @default(now())
-  resolvedAt  DateTime?
-  expiresAt   DateTime
-  createdById String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  @@index([scopeKey, occurredAt])
-  @@index([expiresAt])
-}
-
-/// Deletion timeline for a lapsed (read-only) workspace owner (#150): warnings at 30 and 7 days,
-/// deletion after 90 days read-only. Reset whenever the owner's read-only period changes.
-model WorkspaceRetention {
-  id            String    @id @default(cuid())
-  ownerId       String    @unique
-  owner         User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  readOnlySince DateTime
-  warned30At    DateTime?
-  warned7At     DateTime?
-  deletedAt     DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-}
-
-/// Evidence a platform admin records on /admin/launch: backup and restore drills, monitoring tests
-/// and go/no-go decisions. Never holds dumps, credentials or customer data, only references to them.
-model OpsRecord {
-  id             String   @id @default(cuid())
-  kind           String // backup_drill | restore_drill | monitoring_test | go_no_go
-  outcome        String // pass | fail (drills and tests) or go | no_go (decisions)
-  performedAt    DateTime
-  summary        String
-  evidenceUrl    String?
-  reference      String? // backup checksum, provider job ID or alert/event ID
-  recordedById   String
-  recordedByName String?
-  createdAt      DateTime @default(now())
-
-  @@index([kind, performedAt])
-}

@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client'
 export async function clearDriverAssignments(
-  tx: Prisma.TransactionClient,
+  tx: Pick<Prisma.TransactionClient, 'vehicle' | 'delivery' | 'auditLog'>,
   teamId: string,
   userId: string | null | undefined,
   audit?: { actorId: string; actorName?: string | null; actorRole?: string | null }

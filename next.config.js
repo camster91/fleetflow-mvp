@@ -1,20 +1,3 @@
-const path = require('path')
-const { withSentryConfig } = require('@sentry/nextjs')
-
-function httpsOrigin(value) {
-  if (!value) return null
-  try {
-    const url = new URL(value)
-    return url.protocol === 'https:' ? url.origin : null
-  } catch {
-    return null
-  }
-}
-
-const sentryConnectOrigin = httpsOrigin(process.env.NEXT_PUBLIC_SENTRY_DSN)
-const connectSources = ["'self'", 'https://api.stripe.com', 'https://api.mailgun.net']
-if (sentryConnectOrigin) connectSources.push(sentryConnectOrigin)
-
 /** @type {import('next').NextConfig} */
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -33,7 +16,7 @@ const securityHeaders = [
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "img-src 'self' data: blob:",
       "font-src 'self' https://fonts.gstatic.com",
-      `connect-src ${connectSources.join(' ')}`,
+      "connect-src 'self'",
       "frame-ancestors 'none'",
       // No plugins, no <base> hijacking and no form posts to other origins.
       "object-src 'none'",
@@ -45,14 +28,7 @@ const securityHeaders = [
 
 const nextConfig = {
   reactStrictMode: true,
-  serverExternalPackages: ['@prisma/adapter-d1', '@prisma/adapter-better-sqlite3', 'better-sqlite3'],
-  turbopack: {
-    root: __dirname,
-    resolveAlias: {
-      'better-sqlite3': './lib/better-sqlite3-stub.ts',
-      '@prisma/adapter-better-sqlite3': './lib/better-sqlite3-stub.ts',
-    },
-  },
+  serverExternalPackages: ['@prisma/client', '.prisma/client'],
 
   // Ensure static files in public are served
   poweredByHeader: false,
@@ -82,16 +58,9 @@ const nextConfig = {
   },
 }
 
-module.exports = withSentryConfig(
-  nextConfig,
-  {
-    silent: true,
-    org: process.env.SENTRY_ORG,
-    project: process.env.SENTRY_PROJECT,
-  },
-  {
-    widenClientFileUpload: true,
-    hideSourceMaps: true,
-    disableLogger: true,
-  }
-)
+module.exports = nextConfig
+
+// Gives `next dev` the local D1 database.
+if (process.env.NODE_ENV === 'development') {
+  require('@opennextjs/cloudflare').initOpenNextCloudflareForDev()
+}

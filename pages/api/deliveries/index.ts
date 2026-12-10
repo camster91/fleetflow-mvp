@@ -1,8 +1,8 @@
 import { NextApiRequest, NextApiResponse } from 'next'
 import { prisma } from '../../../lib/prisma'
+import { runWrites } from '../../../lib/runWrites'
 import { dbToDelivery, deliveryToDb, logActivity } from '../../../lib/fleet'
 import type { Delivery } from '../../../lib/fleet'
-import { createNotification } from '../../../lib/notifications'
 import { notifyDeliveryAssigned } from '../../../lib/email.server'
 import { deliveryCreateSchema, invalidDeliveryFields } from '../../../lib/deliveryTransitions'
 import { requireTenantContext, assertSameOrigin } from '../../../lib/apiAuth'
@@ -76,24 +76,23 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
     const mapped = deliveryToDb({ ...body, driver: assignment.driver } as Omit<Delivery, 'id'>, tenant.ownerId)
     const data = { ...mapped, ...assignment, ownerId: tenant.ownerId, teamId: tenant.teamId }
-    const delivery = await prisma
-      .$transaction(async (tx) => {
-        const created = await tx.delivery.create({ data })
-        await logActivity(tx, {
-          userId,
-          teamId: tenant.teamId,
-          userName: session.user.name,
-          userRole: tenant.role,
-          action: 'created',
-          entityType: 'delivery',
-          entityId: created.id,
-          entityName: created.customer,
-          description: `Delivery for "${created.customer}" was created`,
-        })
-        await idempotency.store(tx, 201, dbToDelivery(created))
-        return created
+    const delivery = await runWrites(async (tx) => {
+      await idempotency.reserve(tx)
+      const created = await tx.delivery.create({ data })
+      await logActivity(tx, {
+        userId,
+        teamId: tenant.teamId,
+        userName: session.user.name,
+        userRole: tenant.role,
+        action: 'created',
+        entityType: 'delivery',
+        entityId: created.id,
+        entityName: created.customer,
+        description: `Delivery for "${created.customer}" was created`,
       })
-      .catch(idempotency.replayOnConflict)
+      await idempotency.store(tx, 201, dbToDelivery(created))
+      return created
+    }).catch(idempotency.replayOnConflict)
     if (!delivery) return
     // The delivery is already committed. Notifications are best-effort so a
     // failure here never turns into a 500 that prompts a duplicate retry.
@@ -105,13 +104,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           },
         })
         if (driverUser) {
-          await createNotification({
-            userId: driverUser.id,
-            type: 'SYSTEM',
-            title: 'New Delivery Assignment',
-            message: `You have been assigned a delivery for "${delivery.customer}"`,
-            data: { deliveryId: delivery.id, customer: delivery.customer },
-          })
           if (driverUser.email) {
             notifyDeliveryAssigned(
               delivery,

@@ -1,5 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next'
 import { prisma } from '../../../lib/prisma'
+import { runWrites } from '../../../lib/runWrites'
 import { dbToMaintenanceTask, maintenanceTaskToDb, logActivity, mergeMaintenanceUpdate } from '../../../lib/fleet'
 import { requireTenantContext, assertSameOrigin } from '../../../lib/apiAuth'
 import { canManageMaintenance, canViewMaintenance } from '../../../lib/permissions'
@@ -53,7 +54,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     const merged = mergeMaintenanceUpdate(existing, req.body)
     const { ownerId: _ownerId, ...fields } = maintenanceTaskToDb(merged, tenant.ownerId, vehicleId)
     const wasCompleted = req.body.completed === true && !existing.completed
-    const task = await prisma.$transaction(async (tx) => {
+    const task = await runWrites(async (tx) => {
       const updated = await tx.maintenanceTask.update({ where: { id }, data: fields })
       await logActivity(tx, {
         userId,
@@ -77,7 +78,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (!canManageMaintenance(tenant.role)) return res.status(403).json({ error: 'Forbidden' })
     const task = await prisma.maintenanceTask.findFirst({ where: scopedWhere })
     if (!task) return res.status(404).json({ error: 'Not found' })
-    await prisma.$transaction(async (tx) => {
+    await runWrites(async (tx) => {
       await tx.maintenanceTask.delete({ where: { id } })
       await logActivity(tx, {
         userId,
