@@ -12,6 +12,8 @@ import {
   ArrowLeft,
   Navigation,
   Loader2,
+  DoorOpen,
+  SquareParking,
 } from 'lucide-react'
 import { useDataFetch } from '../../../hooks/useDataFetch'
 import type { Delivery } from '../../../services/apiService'
@@ -96,15 +98,19 @@ export default function DriverDeliveryPage() {
   return (
     <>
       <Head>
-        <title>Delivery - Fleetvera</title>
+        <title>Delivery - Stopline</title>
       </Head>
       <div className="min-h-screen bg-slate-50 flex flex-col">
         {/* Header */}
         <div className="bg-white border-b border-slate-200 px-4 py-3 flex items-center gap-3">
-          <button onClick={() => router.back()} className="p-2 -ml-2 rounded-lg hover:bg-slate-100">
+          <button
+            onClick={() => router.push('/dashboard')}
+            aria-label="Back to your stops"
+            className="p-2 -ml-2 rounded-lg hover:bg-slate-100"
+          >
             <ArrowLeft className="h-5 w-5 text-slate-600" />
           </button>
-          <h1 className="text-lg font-semibold text-slate-900 truncate">Delivery Details</h1>
+          <h1 className="text-lg font-semibold text-slate-900 truncate">{delivery?.customer || 'Stop'}</h1>
         </div>
 
         {loading ? (
@@ -124,10 +130,13 @@ export default function DriverDeliveryPage() {
               >
                 {STATUS_LABELS[delivery.status] || delivery.status}
               </span>
-              {delivery.estimatedArrival && (
+              {(delivery.scheduledTime || delivery.estimatedArrival) && (
                 <span className="text-sm text-slate-500">
-                  ETA:{' '}
-                  {new Date(delivery.estimatedArrival).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  {delivery.scheduledTime ? 'Due ' : 'ETA '}
+                  {new Date((delivery.scheduledTime || delivery.estimatedArrival) as string).toLocaleTimeString([], {
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  })}
                 </span>
               )}
             </div>
@@ -167,6 +176,30 @@ export default function DriverDeliveryPage() {
               )}
             </div>
 
+            {/* What the driver needs at the door, entered by dispatch */}
+            {(delivery.dropoffInstructions || delivery.parkingInstructions) && (
+              <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+                {delivery.dropoffInstructions && (
+                  <div className="flex items-start gap-3">
+                    <DoorOpen className="h-5 w-5 text-slate-400 mt-0.5 shrink-0" aria-hidden="true" />
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Drop-off</p>
+                      <p className="text-sm text-slate-800 whitespace-pre-line">{delivery.dropoffInstructions}</p>
+                    </div>
+                  </div>
+                )}
+                {delivery.parkingInstructions && (
+                  <div className="flex items-start gap-3">
+                    <SquareParking className="h-5 w-5 text-slate-400 mt-0.5 shrink-0" aria-hidden="true" />
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Parking</p>
+                      <p className="text-sm text-slate-800 whitespace-pre-line">{delivery.parkingInstructions}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Action Buttons */}
             <div className="mt-auto space-y-3 pb-4">
               {isComplete ? (
@@ -184,6 +217,12 @@ export default function DriverDeliveryPage() {
                   {delivery.completedTime && (
                     <p className="text-sm text-slate-500 mt-1">{new Date(delivery.completedTime).toLocaleString()}</p>
                   )}
+                  <button
+                    onClick={() => router.push('/dashboard')}
+                    className="mt-4 min-h-12 px-6 rounded-xl bg-emerald-900 text-white font-semibold hover:bg-emerald-800"
+                  >
+                    Back to your stops
+                  </button>
                 </div>
               ) : delivery.status === 'pending' ? (
                 <button

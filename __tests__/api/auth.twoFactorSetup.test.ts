@@ -14,7 +14,7 @@ jest.mock('speakeasy', () => ({
   default: {
     generateSecret: jest.fn(() => ({
       base32: 'BASE32SECRET',
-      otpauth_url: 'otpauth://totp/Fleetvera',
+      otpauth_url: 'otpauth://totp/Stopline',
     })),
   },
 }))

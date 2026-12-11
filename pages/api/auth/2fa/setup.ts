@@ -39,8 +39,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     const secret = speakeasy.generateSecret({
-      name: `Fleetvera:${user.email}`,
-      issuer: process.env.TWO_FACTOR_ISSUER || 'Fleetvera',
+      name: `Stopline:${user.email}`,
+      issuer: process.env.TWO_FACTOR_ISSUER || 'Stopline',
       length: 32,
     })
     const backupCodes = generateBackupCodes(10)

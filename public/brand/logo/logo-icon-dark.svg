@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
-  <title id="title">Fleetvera icon for dark backgrounds</title>
+  <title id="title">Stopline icon for dark backgrounds</title>
   <rect width="64" height="64" rx="18" fill="#E8FFF3"/>
   <path d="M16 18l16 30 16-30" fill="none" stroke="#123C36" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
   <circle cx="16" cy="18" r="4" fill="#42D6A4"/><circle cx="48" cy="18" r="4" fill="#42D6A4"/>

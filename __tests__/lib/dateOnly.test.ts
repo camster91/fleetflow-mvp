@@ -1,6 +1,6 @@
 import { spawnSync } from 'child_process'
 import path from 'path'
-import { localDateOnly, parseDateOnly, startOfUtcDay, toDateOnly } from '@/lib/dateOnly'
+import { localDateOnly, parseDateOnly, startOfTodayInstant, startOfUtcDay, toDateOnly } from '@/lib/dateOnly'
 import { dbToMaintenanceTask, maintenanceTaskToDb, type MaintenanceTask } from '@/lib/fleet'
 import type { MaintenanceTask as DbMaintenanceTask } from '@prisma/client'
 
@@ -89,8 +89,22 @@ describe('the toISOString bug the helpers replace', () => {
         { cwd: root, env: { ...process.env, TZ: tz, DATE_ONLY_TZ_CHILD: '1' }, encoding: 'utf8' }
       )
       if (result.status !== 0) throw new Error(`TZ=${tz} failed:\n${result.stderr}`)
-      expect(result.stderr).toMatch(/Tests:\s+\d+ skipped, 7 passed/)
+      expect(result.stderr).toMatch(/Tests:\s+\d+ skipped, 9 passed/)
     },
     60_000
   )
+})
+
+describe('startOfTodayInstant', () => {
+  it('returns the instant local midnight began in the workspace zone', () => {
+    const now = new Date('2026-12-11T21:14:00Z')
+    expect(startOfTodayInstant('America/Toronto', now).toISOString()).toBe('2026-12-11T05:00:00.000Z')
+    expect(startOfTodayInstant('UTC', now).toISOString()).toBe('2026-12-11T00:00:00.000Z')
+    expect(startOfTodayInstant('Pacific/Auckland', now).toISOString()).toBe('2026-12-11T11:00:00.000Z')
+  })
+
+  it('handles a day that starts in standard time and ends in daylight time', () => {
+    const now = new Date('2026-03-08T20:00:00Z')
+    expect(startOfTodayInstant('America/Toronto', now).toISOString()).toBe('2026-03-08T05:00:00.000Z')
+  })
 })

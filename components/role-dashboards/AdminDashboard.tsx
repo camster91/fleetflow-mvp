@@ -1,13 +1,22 @@
-import { CommandShell, Exceptions, FleetTotals, DecisionActions, type CommandCentreProps } from './CommandCentre'
+import {
+  CommandShell,
+  Exceptions,
+  FleetTotals,
+  DecisionActions,
+  TodayPanel,
+  workspaceTodayItems,
+  type CommandCentreProps,
+} from './CommandCentre'
 export default function AdminDashboard(props: CommandCentreProps) {
   return (
     <CommandShell
-      title="Owner command centre"
+      title="Your fleet today"
       partial={props.partial}
       retry={props.retry}
       availability={props.availability}
       restricted={props.restricted}
     >
+      <TodayPanel items={workspaceTodayItems(props.today)} />
       <Exceptions {...props} />
       <DecisionActions {...props} />
       <FleetTotals {...props} />

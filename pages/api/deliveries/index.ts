@@ -9,7 +9,13 @@ import { canAssignDrivers, canManageDeliveries, canViewDeliveries } from '../../
 import { resolveDriverAssignment } from '../../../lib/driverAssignment'
 import { assignedResourceWhere, driverDeliveryDto, isDriverRole } from '../../../lib/driverScope'
 import { beginIdempotentRequest } from '../../../lib/idempotency'
-import { DELIVERY_LIST_SPEC, DELIVERY_STATUSES, parseListQuery, scopedWhere } from '../../../lib/listQuery'
+import {
+  DELIVERY_LIST_SPEC,
+  DELIVERY_STATUSES,
+  DELIVERY_STATUS_GROUPS,
+  parseListQuery,
+  scopedWhere,
+} from '../../../lib/listQuery'
 import type { Prisma } from '@prisma/client'
 
 /** Whole-scope counts per status for the list page stat cards and filter chips. */
@@ -18,7 +24,13 @@ async function deliverySummary(scope: object) {
     prisma.delivery.count({ where: scope }),
     ...DELIVERY_STATUSES.map((status) => prisma.delivery.count({ where: scopedWhere(scope, [{ status }]) })),
   ])
-  return { total, byStatus: Object.fromEntries(DELIVERY_STATUSES.map((status, index) => [status, counts[index]])) }
+  const byStatus: Record<string, number> = Object.fromEntries(
+    DELIVERY_STATUSES.map((status, index) => [status, counts[index]])
+  )
+  // Grouped filters (on the road, problems) count every status they cover.
+  for (const [group, statuses] of Object.entries(DELIVERY_STATUS_GROUPS))
+    byStatus[group] = statuses.reduce((sum, status) => sum + (byStatus[status] ?? 0), 0)
+  return { total, byStatus }
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {

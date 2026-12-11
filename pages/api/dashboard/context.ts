@@ -12,6 +12,68 @@ import {
   driverMaintenanceDto,
   driverVehicleDto,
 } from '@/lib/driverScope'
+import { normalizeTimeZone, startOfTodayInZone, startOfTodayInstant } from '@/lib/dateOnly'
+
+/** Deliveries still on someone's list: not delivered, failed or cancelled. */
+const OPEN_STATUSES = ['pending', 'picked-up', 'in-transit', 'delayed']
+const ON_THE_ROAD = ['picked-up', 'in-transit']
+const PROBLEM_STATUSES = ['failed', 'delayed']
+
+/** The workspace's zone for "today": the team's when in a team, else the user's own. */
+async function workspaceTimeZone(teamId: string | null, userId: string): Promise<string> {
+  try {
+    const row = teamId
+      ? await prisma.team.findUnique({ where: { id: teamId }, select: { timeZone: true } })
+      : await prisma.user.findUnique({ where: { id: userId }, select: { timeZone: true } })
+    return normalizeTimeZone(row?.timeZone)
+  } catch {
+    return normalizeTimeZone(null)
+  }
+}
+
+/** Today's numbers. Any count that fails is null, so the page can say so instead of showing 0. */
+async function todayCounts(
+  deliveryWhere: object,
+  maintenanceWhere: object,
+  canSeeDeliveries: boolean,
+  canSeeMaintenance: boolean,
+  timeZone: string
+) {
+  const count = async (allowed: boolean, run: () => Promise<number>) => {
+    if (!allowed) return null
+    try {
+      return await run()
+    } catch {
+      return null
+    }
+  }
+  const and = (where: object, extra: object) => ({ AND: [where, extra] })
+  const [unassigned, onTheRoad, problems, deliveredToday, openStops, maintenanceOverdue] = await Promise.all([
+    count(canSeeDeliveries, () =>
+      prisma.delivery.count({ where: and(deliveryWhere, { status: 'pending', assignedDriverId: null }) })
+    ),
+    count(canSeeDeliveries, () =>
+      prisma.delivery.count({ where: and(deliveryWhere, { status: { in: ON_THE_ROAD } }) })
+    ),
+    count(canSeeDeliveries, () =>
+      prisma.delivery.count({ where: and(deliveryWhere, { status: { in: PROBLEM_STATUSES } }) })
+    ),
+    count(canSeeDeliveries, () =>
+      prisma.delivery.count({
+        where: and(deliveryWhere, { status: 'delivered', completedTime: { gte: startOfTodayInstant(timeZone) } }),
+      })
+    ),
+    count(canSeeDeliveries, () =>
+      prisma.delivery.count({ where: and(deliveryWhere, { status: { in: OPEN_STATUSES } }) })
+    ),
+    count(canSeeMaintenance, () =>
+      prisma.maintenanceTask.count({
+        where: and(maintenanceWhere, { completed: false, dueDate: { lt: startOfTodayInZone(timeZone) } }),
+      })
+    ),
+  ])
+  return { unassigned, onTheRoad, problems, deliveredToday, openStops, maintenanceOverdue }
+}
 
 const TAKE = 10
 const content = {
@@ -120,8 +182,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         driverDashboard
           ? prisma.delivery
               .findMany({
-                where: deliveryWhere,
-                orderBy: { createdAt: 'desc' },
+                // A driver's list is the stops still to do, in the order they are due.
+                where: { ...deliveryWhere, status: { in: OPEN_STATUSES } },
+                orderBy: [{ scheduledTime: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
                 select: DRIVER_DELIVERY_SELECT,
                 take: TAKE,
               })
@@ -129,7 +192,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           : prisma.delivery
               .findMany({ where: deliveryWhere, orderBy: { createdAt: 'desc' }, take: TAKE })
               .then((rows) => rows.map(dbToDelivery)),
-      () => prisma.delivery.count({ where: deliveryWhere })
+      () =>
+        prisma.delivery.count({
+          where: driverDashboard ? { ...deliveryWhere, status: { in: OPEN_STATUSES } } : deliveryWhere,
+        })
     ),
     source<unknown>(
       canViewMaintenance(role),
@@ -155,6 +221,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     ),
   ])
   const sources = { vehicles, deliveries, maintenance }
+  const today = await todayCounts(
+    deliveryWhere,
+    maintenanceWhere,
+    canViewDeliveries(role),
+    canViewMaintenance(role),
+    await workspaceTimeZone(context.tenant.teamId, context.session.user.id)
+  )
   const permitted = Object.values(sources).filter((item) => item.error !== 'FORBIDDEN')
   if (permitted.length > 0 && permitted.every((item) => !item.available))
     return res.status(503).json({ error: 'Dashboard data unavailable' })
@@ -165,5 +238,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     decisions: [...content[dashboardRole].decisions],
     actions: content[dashboardRole].actions.map(([label, href]) => ({ label, href })),
     sources,
+    today,
   })
 }

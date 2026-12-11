@@ -139,3 +139,35 @@ export function todayDateOnly(timeZone: string, now: Date = new Date()): string 
 export function startOfTodayInZone(timeZone: string, now: Date = new Date()): Date {
   return parseDateOnly(todayDateOnly(timeZone, now)) as Date
 }
+
+/**
+ * The instant local midnight began today in `timeZone`. Use it to compare
+ * full timestamps (such as a delivery's `completedTime`) with "today" for the
+ * workspace, e.g. `completedTime >= startOfTodayInstant(tz)` means done today.
+ */
+export function startOfTodayInstant(timeZone: string, now: Date = new Date()): Date {
+  const zone = normalizeTimeZone(timeZone)
+  const midnightAsUtc = startOfTodayInZone(zone, now).getTime()
+  // The zone's offset can differ between UTC midnight and local midnight on a
+  // daylight-saving day, so correct twice.
+  let instant = midnightAsUtc - zoneOffsetMs(zone, new Date(midnightAsUtc))
+  instant = midnightAsUtc - zoneOffsetMs(zone, new Date(instant))
+  return new Date(instant)
+}
+
+/** How far `timeZone`'s wall clock is ahead of UTC at `at`, in milliseconds. */
+function zoneOffsetMs(timeZone: string, at: Date): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(at)
+  const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value ?? 0)
+  const wallClock = Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute'), part('second'))
+  return wallClock - Math.floor(at.getTime() / 1000) * 1000
+}

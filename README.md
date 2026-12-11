@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="public/brand/logo/logo-horizontal.svg" alt="Fleetvera" width="320">
+  <img src="public/brand/logo/logo-horizontal.svg" alt="Stopline" width="320">
 </p>
 
-# Fleetvera
+# Stopline
 
 Fleet management for small delivery teams: vehicles, deliveries, maintenance, clients and team, plus a phone view for drivers. (The repository keeps its original name, `fleetflow-mvp`.)
 

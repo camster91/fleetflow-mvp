@@ -73,7 +73,7 @@ export default function SetPasswordPage() {
         : 'Choose a new password'
 
   return (
-    <AuthLayout title="Fleetvera" subtitle="Your fleet, organized">
+    <AuthLayout title="Stopline" subtitle="Your fleet, organized">
       {linkError ? (
         <div className="text-center" role="alert">
           <h2 className="text-2xl font-bold text-slate-900">This link doesn’t work</h2>

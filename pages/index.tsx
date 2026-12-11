@@ -32,10 +32,10 @@ export default function HomePage() {
   return (
     <>
       <Head>
-        <title>Fleetvera | Fleet operations, organized</title>
+        <title>Stopline | Fleet operations, organized</title>
         <meta
           name="description"
-          content="Fleetvera keeps vehicles, deliveries, maintenance, clients, and team access organized in one workspace."
+          content="Stopline keeps vehicles, deliveries, maintenance, clients, and team access organized in one workspace."
         />
       </Head>
       <div className="min-h-screen bg-white text-slate-900">
@@ -52,7 +52,7 @@ export default function HomePage() {
                 <br className="hidden sm:block" /> organized.
               </h1>
               <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-slate-600">
-                Fleetvera brings vehicle records, deliveries, maintenance, clients, and team workspaces together.
+                Stopline brings vehicle records, deliveries, maintenance, clients, and team workspaces together.
               </p>
               <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
                 <Link
@@ -90,7 +90,7 @@ export default function HomePage() {
           </section>
 
           <section className="bg-emerald-950 px-4 py-20 text-center text-white sm:px-6">
-            <h2 className="text-3xl font-bold">Already invited to Fleetvera?</h2>
+            <h2 className="text-3xl font-bold">Already invited to Stopline?</h2>
             <p className="mx-auto mt-4 max-w-xl text-slate-300">Sign in with your email and password.</p>
             <Link
               href="/auth/login"

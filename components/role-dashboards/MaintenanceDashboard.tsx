@@ -3,7 +3,7 @@ export default function MaintenanceDashboard(props: CommandCentreProps) {
   const open = props.availability.maintenance ? props.maintenance.filter((m) => !m.completed) : []
   return (
     <CommandShell
-      title="Maintenance command centre"
+      title="Maintenance today"
       partial={props.partial}
       retry={props.retry}
       availability={props.availability}

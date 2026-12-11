@@ -1,11 +1,11 @@
-# CLAUDE.md — Fleetvera (repo: fleetflow-mvp)
+# CLAUDE.md — Stopline (formerly Fleetvera) (repo: fleetflow-mvp)
 
 The owner's rules for how to build (for every person and agent) are in AGENTS.md; follow them:
 @AGENTS.md
 
 ## What this is
 
-A fleet management app for small delivery teams, branded **Fleetvera** (some internal names still say FleetFlow). Kept deliberately small: vehicles, deliveries, maintenance, clients, team, and the driver's phone view. Commands and deploy steps are in README.md.
+A fleet management app for small delivery teams, branded **Stopline** (formerly Fleetvera; the Worker, D1 database and some internal names still say fleetvera or FleetFlow). Kept deliberately small: vehicles, deliveries, maintenance, clients, team, and the driver's phone view. Commands and deploy steps are in README.md.
 
 ## Stack
 

@@ -10,7 +10,7 @@ interface AuthLayoutProps {
 
 export const AuthLayout: React.FC<AuthLayoutProps> = ({
   children,
-  title = 'Fleetvera',
+  title = 'Stopline',
   subtitle = 'Fleet operations, organized.',
 }) => {
   return (
@@ -40,7 +40,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
             <Link href="/" className="flex items-center group">
               <Image
                 src="/brand/logo/logo-horizontal-dark.svg"
-                alt="Fleetvera"
+                alt="Stopline"
                 width={200}
                 height={40}
                 className="h-10 w-auto"
@@ -77,7 +77,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
 
           {/* Footer */}
           <div className="text-sm text-blue-200">
-            <p>© 2026 Fleetvera. All rights reserved.</p>
+            <p>© 2026 Stopline. All rights reserved.</p>
           </div>
         </div>
       </div>
@@ -89,7 +89,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
           <Link href="/" className="flex items-center">
             <Image
               src="/brand/logo/logo-horizontal.svg"
-              alt="Fleetvera"
+              alt="Stopline"
               width={140}
               height={28}
               className="h-7 w-auto"
@@ -104,7 +104,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
 
         {/* Mobile Footer */}
         <div className="lg:hidden p-4 text-center text-sm text-slate-500 border-t border-slate-200">
-          <p>© 2026 Fleetvera</p>
+          <p>© 2026 Stopline</p>
         </div>
       </div>
     </div>

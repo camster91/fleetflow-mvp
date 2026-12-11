@@ -43,7 +43,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!(await teamControlsAccount(member.userId, member.teamId))) {
     return res
       .status(403)
-      .json({ error: 'This person also uses Fleetvera outside your team, so only they can change their password.' })
+      .json({ error: 'This person also uses Stopline outside your team, so only they can change their password.' })
   }
   const path = await createPasswordLink(`reset:${member.userId}:${member.teamId}`, RESET_TTL_MS)
   return res.json({ kind: 'reset', email, path })

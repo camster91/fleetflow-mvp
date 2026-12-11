@@ -18,6 +18,19 @@ const action = z
       .max(200),
   })
   .strict()
+const todayCount = z.number().int().nonnegative().nullable()
+const today = z
+  .object({
+    unassigned: todayCount,
+    onTheRoad: todayCount,
+    problems: todayCount,
+    deliveredToday: todayCount,
+    openStops: todayCount,
+    maintenanceOverdue: todayCount,
+  })
+  .strict()
+export type DashboardToday = z.infer<typeof today>
+
 export const dashboardContractSchema = z
   .object({
     role: z.enum([
@@ -37,6 +50,7 @@ export const dashboardContractSchema = z
     decisions: z.array(z.string().trim().min(1).max(160)).min(1).max(3),
     actions: z.array(action).max(3),
     sources: z.object({ vehicles: source, deliveries: source, maintenance: source }).strict(),
+    today: today.optional(),
   })
   .strict()
   .superRefine((value, ctx) => {

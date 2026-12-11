@@ -87,6 +87,16 @@ describe('parseListQuery', () => {
     expect(error({ status: 'retired' })).toBe('Invalid status filter')
     expect(error({ status: ['active', 'delayed'] })).toBe('Invalid status filter')
     expect(ok({ status: 'cancelled' }, DELIVERY_LIST_SPEC).conditions).toEqual([{ status: 'cancelled' }])
+    // Drivers mark stops picked-up and failed; those must be filterable too.
+    expect(ok({ status: 'picked-up' }, DELIVERY_LIST_SPEC).conditions).toEqual([{ status: 'picked-up' }])
+    expect(ok({ status: 'failed' }, DELIVERY_LIST_SPEC).conditions).toEqual([{ status: 'failed' }])
+    expect(ok({ status: 'on-road' }, DELIVERY_LIST_SPEC).conditions).toEqual([
+      { status: { in: ['picked-up', 'in-transit'] } },
+    ])
+    expect(ok({ status: 'problem' }, DELIVERY_LIST_SPEC).conditions).toEqual([
+      { status: { in: ['failed', 'delayed'] } },
+    ])
+    expect(error({ status: 'on-road' })).toBe('Invalid status filter')
     expect(ok({ type: 'hotel' }, CLIENT_LIST_SPEC).conditions).toEqual([{ type: 'hotel' }])
     expect(error({ type: 'castle' }, CLIENT_LIST_SPEC)).toBe('Invalid type filter')
   })
