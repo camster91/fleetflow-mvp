@@ -10,7 +10,7 @@ export function Footer() {
             <Link href="/" className="mb-4 flex items-center">
               <Image
                 src="/brand/logo/logo-horizontal-dark.svg"
-                alt="Fleetvera"
+                alt="Stopline"
                 width={160}
                 height={32}
                 className="h-8 w-auto"
@@ -25,7 +25,7 @@ export function Footer() {
 
       <div className="border-t border-slate-800">
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-          <p className="text-sm text-slate-300">© {new Date().getFullYear()} Fleetvera. All rights reserved.</p>
+          <p className="text-sm text-slate-300">© {new Date().getFullYear()} Stopline. All rights reserved.</p>
         </div>
       </div>
     </footer>

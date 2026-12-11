@@ -199,7 +199,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
           <Link href="/dashboard">
             <Image
               src="/brand/logo/logo-horizontal.svg"
-              alt="Fleetvera"
+              alt="Stopline"
               width={140}
               height={28}
               className="h-7 w-auto"

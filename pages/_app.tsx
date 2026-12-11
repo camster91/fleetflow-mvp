@@ -12,13 +12,13 @@ export default function App({ Component, pageProps }: AppProps) {
       <ConfirmDialogProvider>
         <OfflineBanner />
         <Head>
-          <title>Fleetvera - Fleet Operations, Organized</title>
+          <title>Stopline - Fleet Operations, Organized</title>
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <meta name="description" content="Fleet management dashboard — vehicles, maintenance and deliveries." />
           <meta name="keywords" content="fleet management, delivery, logistics, vehicles, dashboard" />
 
           {/* Open Graph */}
-          <meta property="og:title" content="Fleetvera" />
+          <meta property="og:title" content="Stopline" />
           <meta property="og:description" content="Fleet operations, organized." />
           <meta property="og:type" content="website" />
 

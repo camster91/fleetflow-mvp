@@ -31,7 +31,7 @@ export default function Document() {
 
         {/* Open Graph / Social Media */}
         <meta property="og:type" content="website" />
-        <meta property="og:site_name" content="Fleetvera" />
+        <meta property="og:site_name" content="Stopline" />
         <meta property="og:image" content="/brand/og-image.png" />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />

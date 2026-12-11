@@ -1,4 +1,4 @@
-# AGENTS.md — Fleetvera (repo: fleetflow-mvp)
+# AGENTS.md — Stopline (formerly Fleetvera) (repo: fleetflow-mvp)
 
 Project facts, commands and conventions are in `CLAUDE.md`. Open PRs against `main` (the production branch).
 

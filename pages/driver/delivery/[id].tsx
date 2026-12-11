@@ -98,7 +98,7 @@ export default function DriverDeliveryPage() {
   return (
     <>
       <Head>
-        <title>Delivery - Fleetvera</title>
+        <title>Delivery - Stopline</title>
       </Head>
       <div className="min-h-screen bg-slate-50 flex flex-col">
         {/* Header */}

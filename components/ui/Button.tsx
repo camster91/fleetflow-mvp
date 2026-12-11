@@ -1,7 +1,7 @@
 /**
  * Button Component
  *
- * A comprehensive button system for Fleetvera with multiple variants, sizes,
+ * A comprehensive button system for Stopline with multiple variants, sizes,
  * and states. Supports loading states and icons.
  *
  * @example

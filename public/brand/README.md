@@ -1,6 +1,6 @@
-# Fleetvera brand assets
+# Stopline brand assets
 
-Production-ready identity assets for Fleetvera. The master usage rules, palette, voice, accessibility guidance, and rollout notes live in `docs/brand/FLEETVERA_BRAND_GUIDE.md`.
+Production-ready identity assets for Stopline. The master usage rules, palette, voice, accessibility guidance, and rollout notes live in `docs/brand/FLEETVERA_BRAND_GUIDE.md`.
 
 ## Included
 
@@ -9,6 +9,6 @@ Production-ready identity assets for Fleetvera. The master usage rules, palette,
 - `og-image.png`: 1200 × 630 social sharing card
 - `twitter-card.png`: 1200 × 630 social sharing card
 
-Use `logo-horizontal.svg` on light surfaces and `logo-horizontal-dark.svg` on evergreen or dark surfaces. Use the icon at compact sizes. Always use the accessible name “Fleetvera”.
+Use `logo-horizontal.svg` on light surfaces and `logo-horizontal-dark.svg` on evergreen or dark surfaces. Use the icon at compact sizes. Always use the accessible name “Stopline”.
 
 Regenerate raster icons after changing the SVG master with `node scripts/generate-icons.js`.

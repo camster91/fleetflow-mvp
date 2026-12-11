@@ -19,7 +19,7 @@ export function Navbar() {
     >
       <div className="max-w-7xl mx-auto flex items-center justify-between h-16 px-4 sm:px-6 lg:h-20 lg:px-8">
         <Link href="/" className="flex items-center">
-          <Image src="/brand/logo/logo-horizontal.svg" alt="Fleetvera" width={160} height={32} className="h-8 w-auto" />
+          <Image src="/brand/logo/logo-horizontal.svg" alt="Stopline" width={160} height={32} className="h-8 w-auto" />
         </Link>
         <Link
           href="/auth/login"
