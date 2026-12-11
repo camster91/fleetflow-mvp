@@ -9,6 +9,8 @@
  * scope, never replacing it.
  */
 
+import { DELIVERY_STATUSES } from './deliveryTransitions'
+
 export type SortOrder = 'asc' | 'desc'
 type Where = Record<string, unknown>
 type Query = Record<string, string | string[] | undefined>
@@ -136,7 +138,8 @@ export const addDays = (date: Date, days: number) => new Date(date.getTime() + d
 // ─── Route specs ──────────────────────────────────────────────────────────────
 
 export const VEHICLE_STATUSES = ['active', 'inactive', 'delayed'] as const
-export const DELIVERY_STATUSES = ['pending', 'in-transit', 'delivered', 'cancelled'] as const
+// Every status a delivery can hold, so a driver's "picked up" or "failed" can be found too.
+export { DELIVERY_STATUSES } from './deliveryTransitions'
 export const CLIENT_TYPES = [
   'restaurant',
   'hotel',
@@ -168,10 +171,25 @@ export const VEHICLE_LIST_SPEC: ListQuerySpec = {
   defaultSort: { field: 'createdAt', order: 'asc' },
 }
 
+/**
+ * Filter values that cover more than one stored status: `on-road` is picked up
+ * or in transit, `problem` is failed or running late.
+ */
+export const DELIVERY_STATUS_GROUPS = {
+  'on-road': ['picked-up', 'in-transit'],
+  problem: ['failed', 'delayed'],
+} as const
+
 export const DELIVERY_LIST_SPEC: ListQuerySpec = {
   search: ['customer', 'address', 'driver'].map(containsInsensitive),
   filters: {
-    status: { values: DELIVERY_STATUSES, where: (status) => ({ status }) },
+    status: {
+      values: [...DELIVERY_STATUSES, ...Object.keys(DELIVERY_STATUS_GROUPS)],
+      where: (status) =>
+        status in DELIVERY_STATUS_GROUPS
+          ? { status: { in: [...DELIVERY_STATUS_GROUPS[status as keyof typeof DELIVERY_STATUS_GROUPS]] } }
+          : { status },
+    },
   },
   sorts: {
     createdAt: { field: 'createdAt', defaultOrder: 'desc' },

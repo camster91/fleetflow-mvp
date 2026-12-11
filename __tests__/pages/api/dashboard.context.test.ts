@@ -48,8 +48,18 @@ describe('/api/dashboard/context', () => {
     expect(prisma.vehicle.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { ownerId: 'o1', teamId: 't1', assignedDriverId: 'driver-1' }, take: 10 })
     )
+    // A driver's list is their open stops, soonest first.
     expect(prisma.delivery.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { ownerId: 'o1', teamId: 't1', assignedDriverId: 'driver-1' }, take: 10 })
+      expect.objectContaining({
+        where: {
+          ownerId: 'o1',
+          teamId: 't1',
+          assignedDriverId: 'driver-1',
+          status: { in: ['pending', 'picked-up', 'in-transit', 'delayed'] },
+        },
+        orderBy: [{ scheduledTime: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
+        take: 10,
+      })
     )
     expect(prisma.maintenanceTask.findMany).toHaveBeenCalledWith(
       expect.objectContaining({

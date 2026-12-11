@@ -46,6 +46,15 @@ const SORT_OPTIONS: SortOption[] = [
   { value: 'status', label: 'Status', order: 'asc' },
 ]
 
+/** The filters most people use, as chips. `on-road` and `problem` each cover two statuses. */
+const STATUS_FILTERS = [
+  ['pending', 'Pending'],
+  ['on-road', 'On the road'],
+  ['problem', 'Problems'],
+  ['delivered', 'Delivered'],
+] as const
+const STATUS_FILTER_LABELS: Record<string, string> = Object.fromEntries(STATUS_FILTERS)
+
 export default function DeliveriesPage() {
   const router = useRouter()
   const list = usePaginatedList<Delivery, api.DeliverySummary>({
@@ -121,8 +130,8 @@ export default function DeliveriesPage() {
       iconBgColor: 'bg-blue-50',
     },
     {
-      title: 'In Transit',
-      value: statusCount('in-transit'),
+      title: 'On the road',
+      value: statusCount('on-road'),
       icon: <Truck className="h-6 w-6 text-blue-600" />,
       iconBgColor: 'bg-blue-50',
     },
@@ -183,13 +192,18 @@ export default function DeliveriesPage() {
   const getStatusBadge = (status: string) => {
     if (status === 'delivered') return <Badge variant="success">Delivered</Badge>
     if (status === 'in-transit') return <Badge variant="primary">In Transit</Badge>
+    if (status === 'picked-up') return <Badge variant="primary">Picked Up</Badge>
     if (status === 'pending') return <Badge variant="warning">Pending</Badge>
+    if (status === 'failed') return <Badge variant="error">Problem</Badge>
+    if (status === 'delayed') return <Badge variant="error">Running Late</Badge>
+    if (status === 'cancelled') return <Badge>Cancelled</Badge>
     return <Badge>{status}</Badge>
   }
 
   const getProgressColor = (status: string) => {
     if (status === 'delivered') return 'bg-emerald-500'
-    if (status === 'in-transit') return 'bg-blue-500'
+    if (status === 'in-transit' || status === 'picked-up') return 'bg-blue-500'
+    if (status === 'failed' || status === 'delayed') return 'bg-red-500'
     return 'bg-amber-500'
   }
 
@@ -301,9 +315,15 @@ export default function DeliveriesPage() {
             className="min-h-11 px-3 py-2 border border-slate-300 rounded-lg text-sm"
           >
             <option value="all">All Status</option>
-            <option value="pending">Pending</option>
+            {STATUS_FILTERS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+            <option value="picked-up">Picked Up</option>
             <option value="in-transit">In Transit</option>
-            <option value="delivered">Delivered</option>
+            <option value="failed">Problem</option>
+            <option value="delayed">Running Late</option>
             <option value="cancelled">Cancelled</option>
           </select>
           <SortSelect
@@ -315,7 +335,7 @@ export default function DeliveriesPage() {
           />
         </div>
         <div className="flex flex-wrap gap-2 mt-4">
-          {['all', 'pending', 'in-transit', 'delivered'].map((s) => (
+          {(['all', ...STATUS_FILTERS.map(([value]) => value)] as string[]).map((s) => (
             <button
               key={s}
               type="button"
@@ -323,7 +343,7 @@ export default function DeliveriesPage() {
               onClick={() => setFilter('status', s)}
               className={`min-h-11 px-4 py-1.5 rounded-full text-sm font-medium transition-all ${statusFilter === s ? 'bg-blue-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
             >
-              {s === 'all' ? 'All Deliveries' : s.charAt(0).toUpperCase() + s.slice(1).replace('-', ' ')}
+              {s === 'all' ? 'All Deliveries' : STATUS_FILTER_LABELS[s]}
               {s !== 'all' && <span className="ml-2 text-sm">({statusCount(s)})</span>}
             </button>
           ))}

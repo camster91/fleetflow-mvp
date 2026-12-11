@@ -6,7 +6,7 @@ import DispatchDashboard from '@/components/role-dashboards/DispatchDashboard'
 import DriverDashboard from '@/components/role-dashboards/DriverDashboard'
 import MaintenanceDashboard from '@/components/role-dashboards/MaintenanceDashboard'
 import { resolveDashboardRole, type DashboardRole } from '@/lib/dashboardRoles'
-import { dashboardContractSchema } from '@/lib/dashboardContract'
+import { dashboardContractSchema, type DashboardToday } from '@/lib/dashboardContract'
 import {
   CommandShell,
   Exceptions,
@@ -56,6 +56,7 @@ export default function Dashboard() {
     deliveries: null,
     maintenance: null,
   })
+  const [today, setToday] = useState<DashboardToday | null>(null)
   const [error, setError] = useState(false)
   const requestGeneration = useRef(0)
   const activeRequest = useRef<AbortController | null>(null)
@@ -94,6 +95,7 @@ export default function Dashboard() {
       const sources = body.sources
       setRole(resolveDashboardRole(rawRole))
       setDecisions(body.decisions)
+      setToday(body.today ?? null)
       setActions(body.actions)
       setData({
         vehicles: sources.vehicles.items as unknown as CommandCentreData['vehicles'],
@@ -139,7 +141,7 @@ export default function Dashboard() {
     return (
       <DashboardLayout>
         <div role="status" aria-live="polite" className="p-6">
-          Loading command centre…
+          Loading your dashboard…
         </div>
       </DashboardLayout>
     )
@@ -166,6 +168,7 @@ export default function Dashboard() {
     availability,
     restricted,
     totals,
+    today,
   }
   return (
     <DashboardLayout>

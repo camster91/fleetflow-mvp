@@ -246,7 +246,20 @@ describe('GET list routes: summary', () => {
       Promise.resolve(where.AND ? (where.AND[1].status === 'pending' ? 4 : 1) : 9)
     )
     const { body } = await get(deliveriesHandler, { summary: '1' })
-    expect(body.summary).toEqual({ total: 9, byStatus: { pending: 4, 'in-transit': 1, delivered: 1, cancelled: 1 } })
+    expect(body.summary).toEqual({
+      total: 9,
+      byStatus: {
+        pending: 4,
+        'picked-up': 1,
+        'in-transit': 1,
+        delivered: 1,
+        failed: 1,
+        cancelled: 1,
+        delayed: 1,
+        'on-road': 2,
+        problem: 2,
+      },
+    })
   })
 
   it('computes maintenance counts from the caller day', async () => {
