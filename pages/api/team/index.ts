@@ -7,11 +7,9 @@ import {
   assertSameOrigin,
   getTeamMemberManageContext,
 } from '../../../lib/apiAuth'
-import { canAssignRole, canViewTeam } from '../../../lib/permissions'
+import { canAssignRole, canViewTeam, normalizeTeamRole, TEAM_ROLE_CHOICES } from '../../../lib/permissions'
 import type { TeamRole } from '../../../types'
 import { clearDriverAssignments } from '../../../lib/teamDriverCleanup'
-
-const ASSIGNABLE_ROLES: TeamRole[] = ['ADMIN', 'MANAGER', 'DISPATCHER', 'TECHNICIAN', 'DRIVER', 'MEMBER', 'VIEWER']
 
 /**
  * GET lists the members of the caller's active workspace (the same workspace
@@ -60,7 +58,7 @@ async function listMembers(req: NextApiRequest, res: NextApiResponse) {
   // invite sent to the owner's own email) must not show them as pending or non-owner.
   const members = teamMembers.map((m) => ({
     id: m.id,
-    role: m.userId === tenant.ownerId ? 'OWNER' : m.role,
+    role: m.userId === tenant.ownerId ? 'OWNER' : (normalizeTeamRole(m.role) ?? m.role),
     status: m.userId === tenant.ownerId ? 'ACCEPTED' : m.status,
     invitedAt: m.invitedAt,
     joinedAt: m.joinedAt,
@@ -109,7 +107,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (!memberId || typeof memberId !== 'string' || !role || typeof role !== 'string') {
       return res.status(400).json({ error: 'memberId and role are required' })
     }
-    if (!ASSIGNABLE_ROLES.includes(role as TeamRole)) {
+    if (!TEAM_ROLE_CHOICES.includes(role as TeamRole)) {
       return res.status(400).json({ error: 'Invalid role' })
     }
 
@@ -135,7 +133,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     try {
       await runWrites(async (tx) => {
-        if (ctx.member.role === 'DRIVER' && role !== 'DRIVER')
+        if (normalizeTeamRole(ctx.member.role) === 'DRIVER' && role !== 'DRIVER')
           await clearDriverAssignments(tx, ctx.member.teamId, ctx.member.userId, {
             actorId: userId,
             actorName: session.user.name,

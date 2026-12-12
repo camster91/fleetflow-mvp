@@ -56,13 +56,18 @@ export default function HomePage() {
               </p>
               <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
                 <Link
-                  href="/auth/login"
+                  href="/auth/signup"
                   className="rounded-xl bg-emerald-900 px-6 py-3 font-semibold text-white shadow-lg shadow-emerald-900/15 transition hover:bg-emerald-800"
+                >
+                  Create your account
+                </Link>
+                <Link
+                  href="/auth/login"
+                  className="rounded-xl border border-emerald-950/15 bg-white px-6 py-3 font-semibold text-emerald-950 transition hover:bg-emerald-50"
                 >
                   Sign in
                 </Link>
               </div>
-              <p className="mt-4 text-sm text-slate-500">New workspaces are currently created by invitation.</p>
             </div>
           </section>
 

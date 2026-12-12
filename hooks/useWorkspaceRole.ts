@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { TeamRole } from '../types'
+import { normalizeTeamRole } from '../lib/permissions'
 
 interface WorkspaceSummary {
   id: string
   role?: string | null
 }
-
-const TEAM_ROLES: TeamRole[] = ['OWNER', 'ADMIN', 'MANAGER', 'DISPATCHER', 'TECHNICIAN', 'DRIVER', 'MEMBER', 'VIEWER']
 
 /**
  * Resolve the caller's role in the active workspace the same way the server
@@ -40,8 +39,7 @@ export function resolveWorkspaceRole(
     : data.workspaces.length === 1
       ? data.workspaces[0]
       : undefined
-  const role = active?.role
-  return role && (TEAM_ROLES as string[]).includes(role) ? (role as TeamRole) : null
+  return normalizeTeamRole(active?.role) ?? null
 }
 
 export function useWorkspaceRole(): { role: TeamRole | null; loading: boolean } {

@@ -89,7 +89,7 @@ describe('tenant vehicle access', () => {
   it('reads the selected team scope for an accepted member', async () => {
     ;(getServerSession as jest.Mock).mockResolvedValue({ user: { id: 'member-1' } })
     ;(prisma.team.findMany as jest.Mock).mockResolvedValue([
-      { id: 'team-1', ownerId: 'owner-1', members: [{ role: 'MEMBER' }] },
+      { id: 'team-1', ownerId: 'owner-1', members: [{ role: 'DISPATCHER' }] },
     ])
     ;(prisma.vehicle.findMany as jest.Mock).mockResolvedValue([])
     ;(prisma.vehicle.count as jest.Mock).mockResolvedValue(0)

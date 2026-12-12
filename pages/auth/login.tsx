@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Head from 'next/head'
+import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { signIn } from '@/lib/session'
 import { safeCallbackPath } from '@/lib/safeRedirect'
@@ -134,8 +135,14 @@ export default function LoginPage() {
         )}
       </form>
 
-      <p className="mt-8 text-center text-xs text-slate-500">
-        Need an account or forgot your password? Ask your team’s owner for a link.
+      <p className="mt-8 text-center text-sm text-slate-600">
+        New to Stopline?{' '}
+        <Link href="/auth/signup" className="font-semibold text-emerald-800 hover:underline">
+          Create an account
+        </Link>
+      </p>
+      <p className="mt-3 text-center text-xs text-slate-500">
+        Joining a team or forgot your password? Ask your team’s owner for a link.
       </p>
     </AuthLayout>
   )

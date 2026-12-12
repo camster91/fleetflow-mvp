@@ -52,22 +52,19 @@ describe('GET /api/team per role', () => {
     ])
   })
 
-  it.each(['OWNER', 'ADMIN', 'MANAGER', 'MEMBER', 'VIEWER'])(
-    '%s gets the active workspace member list',
-    async (role) => {
-      asRole(role)
-      const res = await get()
-      expect(res._getStatusCode()).toBe(200)
-      const body = res._getJSONData()
-      expect(body.map((row: { user: { email: string } }) => row.user.email)).toEqual([
-        'owner@example.test',
-        'driver@example.test',
-      ])
-      // Scoped to the workspace every other tenant route resolves, not the first membership found.
-      expect(prisma.teamMember.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { teamId: 'team-1' } }))
-      expect(prisma.teamMember.findFirst).not.toHaveBeenCalled()
-    }
-  )
+  it.each(['OWNER', 'ADMIN', 'DISPATCHER'])('%s gets the active workspace member list', async (role) => {
+    asRole(role)
+    const res = await get()
+    expect(res._getStatusCode()).toBe(200)
+    const body = res._getJSONData()
+    expect(body.map((row: { user: { email: string } }) => row.user.email)).toEqual([
+      'owner@example.test',
+      'driver@example.test',
+    ])
+    // Scoped to the workspace every other tenant route resolves, not the first membership found.
+    expect(prisma.teamMember.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { teamId: 'team-1' } }))
+    expect(prisma.teamMember.findFirst).not.toHaveBeenCalled()
+  })
 
   it('marks the canonical owner even when the membership row carries another role', async () => {
     asRole('ADMIN')
@@ -90,6 +87,23 @@ describe('GET /api/team per role', () => {
     expect(body[0]).toEqual(expect.objectContaining({ role: 'OWNER', status: 'ACCEPTED', isOwner: true }))
     expect(body[1]).toEqual(expect.objectContaining({ role: 'DRIVER', status: 'ACCEPTED', isOwner: false }))
     expect(prisma.user.findUnique).not.toHaveBeenCalled()
+  })
+
+  it('shows older roles as the current role they read as', async () => {
+    asRole('ADMIN')
+    ;(prisma.teamMember.findMany as jest.Mock).mockResolvedValue([
+      member('m1', 'MANAGER', 'manager@example.test'),
+      member('m2', 'TECHNICIAN', 'tech@example.test'),
+      member('m3', 'MEMBER', 'member@example.test'),
+      member('m4', 'VIEWER', 'viewer@example.test'),
+    ])
+    const res = await get()
+    expect(res._getJSONData().map((row: { role: string }) => row.role)).toEqual([
+      'DISPATCHER',
+      'DISPATCHER',
+      'DRIVER',
+      'DRIVER',
+    ])
   })
 
   it('includes the canonical owner when Team.ownerId has no membership row', async () => {
@@ -124,7 +138,7 @@ describe('GET /api/team per role', () => {
     expect(prisma.user.findUnique).not.toHaveBeenCalled()
   })
 
-  it.each(['DISPATCHER', 'TECHNICIAN', 'DRIVER'])('%s is refused and no member data is read', async (role) => {
+  it.each(['DRIVER'])('%s is refused and no member data is read', async (role) => {
     asRole(role)
     const res = await get()
     expect(res._getStatusCode()).toBe(403)

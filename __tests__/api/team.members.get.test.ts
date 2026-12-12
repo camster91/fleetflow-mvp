@@ -23,7 +23,7 @@ describe('GET /api/team/members', () => {
     jest.clearAllMocks()
     ;(getServerSession as jest.Mock).mockResolvedValue({ user: { id: 'user-1' } })
     ;(prisma.team.findFirst as jest.Mock).mockResolvedValue({ id: 'team-1' })
-    ;(prisma.teamMember.findFirst as jest.Mock).mockResolvedValue({ role: 'MEMBER', status: 'ACCEPTED' })
+    ;(prisma.teamMember.findFirst as jest.Mock).mockResolvedValue({ role: 'DISPATCHER', status: 'ACCEPTED' })
     ;(prisma.teamMember.findMany as jest.Mock).mockResolvedValue([{ id: 'm1' }])
     ;(prisma.teamMember.count as jest.Mock).mockResolvedValue(1)
   })
@@ -51,7 +51,8 @@ describe('GET /api/team/members', () => {
     })
   })
 
-  it.each(['DISPATCHER', 'TECHNICIAN', 'DRIVER'])('refuses the member list to %s', async (role) => {
+  // Members and viewers are read as drivers (lib/permissions normalizeTeamRole).
+  it.each(['DRIVER', 'MEMBER', 'VIEWER'])('refuses the member list to %s', async (role) => {
     ;(prisma.teamMember.findFirst as jest.Mock).mockResolvedValue({ role, status: 'ACCEPTED' })
     ;(prisma.team.findFirst as jest.Mock).mockResolvedValue({ id: 'team-1', ownerId: 'owner-1' })
     const res = await call()
@@ -59,7 +60,7 @@ describe('GET /api/team/members', () => {
     expect(prisma.teamMember.findMany).not.toHaveBeenCalled()
   })
 
-  it.each(['ADMIN', 'MANAGER', 'MEMBER', 'VIEWER'])('returns the member list to %s', async (role) => {
+  it.each(['ADMIN', 'DISPATCHER', 'MANAGER', 'TECHNICIAN'])('returns the member list to %s', async (role) => {
     ;(prisma.teamMember.findFirst as jest.Mock).mockResolvedValue({ role, status: 'ACCEPTED' })
     const res = await call()
     expect(res._getStatusCode()).toBe(200)

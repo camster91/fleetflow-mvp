@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { requireTenantContext } from '@/lib/apiAuth'
 import { prisma } from '@/lib/prisma'
-import { canAssignDrivers } from '@/lib/permissions'
+import { canAssignDrivers, DRIVER_ROLE_VALUES } from '@/lib/permissions'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {
@@ -13,7 +13,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!canAssignDrivers(context.tenant.role)) return res.status(403).json({ error: 'Forbidden' })
   if (!context.tenant.teamId) return res.status(200).json({ drivers: [] })
   const rows = await prisma.teamMember.findMany({
-    where: { teamId: context.tenant.teamId, status: 'ACCEPTED', role: 'DRIVER', userId: { not: null } },
+    where: {
+      teamId: context.tenant.teamId,
+      status: 'ACCEPTED',
+      role: { in: DRIVER_ROLE_VALUES },
+      userId: { not: null },
+    },
     select: { user: { select: { id: true, name: true, email: true } } },
     orderBy: { user: { name: 'asc' } },
     take: 100,

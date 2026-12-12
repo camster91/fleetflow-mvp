@@ -185,7 +185,7 @@ describe('/api/dashboard/context', () => {
     ['OWNER', { vehicles: true, deliveries: true, maintenance: true }],
     ['ADMIN', { vehicles: true, deliveries: true, maintenance: true }],
     ['MANAGER', { vehicles: true, deliveries: true, maintenance: true }],
-    ['DISPATCHER', { vehicles: true, deliveries: true, maintenance: false }],
+    ['DISPATCHER', { vehicles: true, deliveries: true, maintenance: true }],
     ['TECHNICIAN', { vehicles: false, deliveries: false, maintenance: true }],
     ['DRIVER', { vehicles: true, deliveries: true, maintenance: true }],
     ['MEMBER', { vehicles: true, deliveries: true, maintenance: true }],
