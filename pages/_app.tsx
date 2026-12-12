@@ -14,7 +14,10 @@ export default function App({ Component, pageProps }: AppProps) {
         <Head>
           <title>Stopline - Fleet Operations, Organized</title>
           <meta name="viewport" content="width=device-width, initial-scale=1" />
-          <meta name="description" content="Fleet management dashboard — vehicles, maintenance and deliveries." />
+          <meta
+            name="description"
+            content="Stopline is a simple app for small delivery teams: plan deliveries, give drivers their stops, and keep vehicles serviced."
+          />
           <meta name="keywords" content="fleet management, delivery, logistics, vehicles, dashboard" />
 
           {/* Open Graph */}
