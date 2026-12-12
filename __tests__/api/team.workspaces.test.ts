@@ -30,7 +30,8 @@ describe('/api/team/workspaces', () => {
       activeTeamId: null,
       workspaces: [
         { id: 'owned', name: 'Owned', role: 'OWNER' },
-        { id: 'joined', name: 'Joined', role: 'MEMBER' },
+        // An older Member role is read as Driver.
+        { id: 'joined', name: 'Joined', role: 'DRIVER' },
       ],
     })
   })

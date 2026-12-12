@@ -52,7 +52,7 @@ describe('/api/team/members — admins are peers', () => {
   it('forbids an admin from changing another admin role', async () => {
     actAs('admin-1', 'ADMIN')
     target('ADMIN')
-    const { req, res } = createMocks({ method: 'PUT', body: { memberId: 'm-target', role: 'VIEWER' } })
+    const { req, res } = createMocks({ method: 'PUT', body: { memberId: 'm-target', role: 'DRIVER' } })
     await handler(req as never, res as never)
     expect(res._getStatusCode()).toBe(403)
     expect(prisma.teamMember.update).not.toHaveBeenCalled()
@@ -71,7 +71,7 @@ describe('/api/team/members — admins are peers', () => {
     actAs('admin-1', 'ADMIN')
     target('MEMBER', 'member-1')
     ;(prisma.teamMember.update as jest.Mock).mockResolvedValue({ id: 'm-target' })
-    const put = createMocks({ method: 'PUT', body: { memberId: 'm-target', role: 'VIEWER' } })
+    const put = createMocks({ method: 'PUT', body: { memberId: 'm-target', role: 'DRIVER' } })
     await handler(put.req as never, put.res as never)
     expect(put.res._getStatusCode()).toBe(200)
 
@@ -109,7 +109,7 @@ describe('/api/team/members — admins are peers', () => {
     actAs('owner-1', null)
     target('ADMIN')
     ;(prisma.teamMember.update as jest.Mock).mockResolvedValue({ id: 'm-target' })
-    const put = createMocks({ method: 'PUT', body: { memberId: 'm-target', role: 'MEMBER' } })
+    const put = createMocks({ method: 'PUT', body: { memberId: 'm-target', role: 'DRIVER' } })
     await handler(put.req as never, put.res as never)
     expect(put.res._getStatusCode()).toBe(200)
 

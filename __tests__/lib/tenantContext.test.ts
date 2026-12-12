@@ -29,10 +29,30 @@ describe('resolveTenantContext', () => {
     await expect(resolveTenantContext('member-1')).resolves.toMatchObject({
       ownerId: 'owner-1',
       teamId: 't1',
-      role: 'MANAGER',
+      // Older roles are read as one of the three current roles.
+      role: 'DISPATCHER',
       resourceWhere: { teamId: 't1' },
       auditWhere: { teamId: 't1' },
     })
+  })
+
+  it.each([
+    ['MANAGER', 'DISPATCHER'],
+    ['TECHNICIAN', 'DISPATCHER'],
+    ['MEMBER', 'DRIVER'],
+    ['VIEWER', 'DRIVER'],
+    ['ADMIN', 'ADMIN'],
+    ['DRIVER', 'DRIVER'],
+  ])('reads a stored %s role as %s', async (stored, current) => {
+    ;(prisma.team.findMany as jest.Mock).mockResolvedValue([{ id: 't1', ownerId: 'o1', members: [{ role: stored }] }])
+    await expect(resolveTenantContext('u1')).resolves.toMatchObject({ role: current })
+  })
+
+  it('still refuses a member row labelled OWNER and an unknown role', async () => {
+    for (const role of ['OWNER', 'SUPERUSER']) {
+      ;(prisma.team.findMany as jest.Mock).mockResolvedValue([{ id: 't1', ownerId: 'o1', members: [{ role }] }])
+      await expect(resolveTenantContext('u1')).rejects.toMatchObject({ code: 'TENANT_FORBIDDEN' })
+    }
   })
 
   it('requires an explicit selection when multiple teams are available', async () => {

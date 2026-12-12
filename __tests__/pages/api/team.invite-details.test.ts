@@ -63,7 +63,7 @@ describe('GET /api/team/invite-details', () => {
     const d = JSON.parse(res._getData())
     expect(d.invite.teamName).toBe('Fleet Co')
     expect(d.invite.invitedBy).toBe('Admin User')
-    expect(d.invite.role).toBe('MEMBER')
+    expect(d.invite.role).toBe('DRIVER') // older roles are shown as the current role they read as
     expect(d.invite.isExpired).toBe(false)
     expect(d.invite.inviteeEmail).toBe('in***@example.com')
   })

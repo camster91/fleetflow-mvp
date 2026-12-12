@@ -7,7 +7,7 @@ import {
 } from '@/lib/permissions'
 
 describe('business resource role matrix', () => {
-  it.each(['OWNER', 'ADMIN', 'MANAGER'] as const)('%s can manage operational records', (role) => {
+  it.each(['OWNER', 'ADMIN', 'MANAGER', 'DISPATCHER'] as const)('%s can manage operational records', (role) => {
     expect(canManageClients(role)).toBe(true)
     expect(canManageSOP(role)).toBe(true)
     expect(canManageVendingMachines(role)).toBe(true)

@@ -20,7 +20,7 @@ interface InviteForm {
 
 export default function InvitePage() {
   const router = useRouter()
-  const [invites, setInvites] = useState<InviteForm[]>([{ email: '', role: 'MEMBER' as TeamRole }])
+  const [invites, setInvites] = useState<InviteForm[]>([{ email: '', role: 'DRIVER' as TeamRole }])
   const [links, setLinks] = useState<ShareLink[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [showRoleDropdown, setShowRoleDropdown] = useState<number | null>(null)
@@ -45,7 +45,7 @@ export default function InvitePage() {
   const roles = getAllRoles().filter((r) => r.value !== 'OWNER')
 
   const addInvite = () => {
-    setInvites([...invites, { email: '', role: 'MEMBER' as TeamRole }])
+    setInvites([...invites, { email: '', role: 'DRIVER' as TeamRole }])
   }
 
   const removeInvite = (index: number) => {
@@ -96,7 +96,7 @@ export default function InvitePage() {
     } finally {
       // Keep whatever worked on screen: the links are needed to let people in.
       setLinks((current) => [...current.filter((old) => !made.some((link) => link.email === old.email)), ...made])
-      setInvites(remaining.size > 0 ? [...remaining] : [{ email: '', role: 'MEMBER' as TeamRole }])
+      setInvites(remaining.size > 0 ? [...remaining] : [{ email: '', role: 'DRIVER' as TeamRole }])
       setIsLoading(false)
       if (made.length > 0) window.scrollTo({ top: 0, behavior: 'smooth' })
     }

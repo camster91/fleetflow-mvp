@@ -20,6 +20,8 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher'
+import { useWorkspaceRole } from '@/hooks/useWorkspaceRole'
+import { resolveDashboardRole } from '@/lib/dashboardRoles'
 
 interface NavItem {
   id: string
@@ -44,31 +46,13 @@ interface BottomTabBarProps {
 }
 
 const BottomTabBar: React.FC<BottomTabBarProps> = ({ role, currentPath, onOpenSidebar }) => {
+  // Tabs follow the role in the active workspace. Admins and dispatchers share the full set.
   const ROLE_TABS = {
     driver: [
       { href: '/dashboard', icon: LayoutDashboard, label: 'Home' },
       { href: '/deliveries', icon: Package, label: 'Deliveries' },
       { href: '/vehicles', icon: Car, label: 'Vehicle' },
       { href: '/maintenance', icon: Wrench, label: 'Inspect' },
-      { href: '#more', icon: MoreHorizontal, label: 'More' },
-    ],
-    dispatch: [
-      { href: '/dashboard', icon: LayoutDashboard, label: 'Home' },
-      { href: '/clients', icon: Building, label: 'Clients' },
-      { href: '/vehicles', icon: Car, label: 'Vehicles' },
-      { href: '/team', icon: Users, label: 'Team' },
-      { href: '#more', icon: MoreHorizontal, label: 'More' },
-    ],
-    maintenance: [
-      { href: '/dashboard', icon: LayoutDashboard, label: 'Home' },
-      { href: '/maintenance', icon: Wrench, label: 'Tasks' },
-      { href: '/vehicles', icon: Car, label: 'Vehicles' },
-      { href: '#more', icon: MoreHorizontal, label: 'More' },
-    ],
-    finance: [
-      { href: '/dashboard', icon: LayoutDashboard, label: 'Home' },
-      { href: '/team', icon: Users, label: 'Team' },
-      { href: '/settings/profile', icon: Settings, label: 'Settings' },
       { href: '#more', icon: MoreHorizontal, label: 'More' },
     ],
     default: [
@@ -149,6 +133,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   breadcrumbs,
 }) => {
   const { data: session } = useSession()
+  const { role: workspaceRole } = useWorkspaceRole()
   const router = useRouter()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
@@ -286,7 +271,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
       {/* Mobile bottom tab bar */}
       <BottomTabBar
-        role={session?.user?.role as string | undefined}
+        role={workspaceRole ? resolveDashboardRole(workspaceRole) : undefined}
         currentPath={router.asPath}
         onOpenSidebar={() => setSidebarOpen(true)}
       />

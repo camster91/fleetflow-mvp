@@ -24,7 +24,7 @@ describe('maintenance tenant authorization', () => {
   it('reads maintenance from the accepted team workspace', async () => {
     ;(getServerSession as jest.Mock).mockResolvedValue({ user: { id: 'member-1' } })
     ;(prisma.team.findMany as jest.Mock).mockResolvedValue([
-      { id: 'team-1', ownerId: 'owner-1', members: [{ role: 'MEMBER' }] },
+      { id: 'team-1', ownerId: 'owner-1', members: [{ role: 'DISPATCHER' }] },
     ])
     ;(prisma.maintenanceTask.findMany as jest.Mock).mockResolvedValue([])
     ;(prisma.maintenanceTask.count as jest.Mock).mockResolvedValue(0)

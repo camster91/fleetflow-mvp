@@ -2,6 +2,7 @@ import { NextApiRequest, NextApiResponse } from 'next'
 import { prisma } from '../../../lib/prisma'
 import { isTeamInviteExpired, TEAM_INVITE_TTL_MS } from '../../../lib/apiAuth'
 import { getClientIP, rateLimitMiddleware } from '../../../lib/rateLimit'
+import { normalizeTeamRole } from '../../../lib/permissions'
 
 function maskEmail(email: string | null | undefined): string | null {
   if (!email || !email.includes('@')) return null
@@ -55,7 +56,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       id: member.id,
       teamName: member.team.name,
       invitedBy: inviterName,
-      role: member.role,
+      role: normalizeTeamRole(member.role) ?? member.role,
       // Mask PII on this unauthenticated endpoint
       inviteeEmail: maskEmail(member.inviteeEmail || member.user?.email),
       expiresAt: expiresAt.toISOString(),

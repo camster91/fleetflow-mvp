@@ -68,7 +68,8 @@ describe('team invitation provisioning', () => {
     )
     expect(mockTx.teamMember.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ userId: 'invited-user', inviteeEmail: 'new@example.com' }),
+        // An older role name from the client is saved as the current role it reads as.
+        data: expect.objectContaining({ userId: 'invited-user', inviteeEmail: 'new@example.com', role: 'DRIVER' }),
       })
     )
     expect(JSON.parse(res._getData()).results[0]).toMatchObject({
