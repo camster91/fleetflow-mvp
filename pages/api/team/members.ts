@@ -5,7 +5,7 @@ import { runWrites } from '../../../lib/runWrites'
 import { TeamRole } from '../../../types'
 import { clearDriverAssignments } from '../../../lib/teamDriverCleanup'
 import { assertSameOrigin } from '../../../lib/apiAuth'
-import { canViewTeam } from '../../../lib/permissions'
+import { canViewTeam, normalizeTeamRole, TEAM_ROLE_CHOICES } from '../../../lib/permissions'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
@@ -46,8 +46,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
 
         // The member list carries names and emails; only roles that may view
-        // the team get it (dispatchers, technicians and drivers do not).
-        const callerRole = (team.ownerId === userId ? 'OWNER' : membership?.role) as TeamRole | undefined
+        // the team get it (drivers do not).
+        const callerRole: TeamRole | undefined = team.ownerId === userId ? 'OWNER' : normalizeTeamRole(membership?.role)
         if (!callerRole || !canViewTeam(callerRole)) {
           return res.status(403).json({ error: 'Your role cannot view the team member list' })
         }
@@ -101,8 +101,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           return res.status(404).json({ error: 'Member not found' })
         }
 
-        const validRoles = ['ADMIN', 'MANAGER', 'DISPATCHER', 'TECHNICIAN', 'DRIVER', 'MEMBER', 'VIEWER']
-        if (!validRoles.includes(role)) {
+        if (!TEAM_ROLE_CHOICES.includes(role)) {
           return res.status(400).json({ error: 'Invalid role' })
         }
 
@@ -139,7 +138,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
 
         const updatedMember = await runWrites(async (tx) => {
-          if (member.role === 'DRIVER' && role !== 'DRIVER')
+          if (normalizeTeamRole(member.role) === 'DRIVER' && role !== 'DRIVER')
             await clearDriverAssignments(tx, member.teamId, member.userId, {
               actorId: userId,
               actorName: session.user.name,

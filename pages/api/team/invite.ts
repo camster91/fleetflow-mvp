@@ -5,7 +5,7 @@ import { runWrites } from '../../../lib/runWrites'
 import { createInviteLink } from '../../../lib/passwordLinks'
 import { assertSameOrigin, TEAM_INVITE_TTL_MS } from '../../../lib/apiAuth'
 import { parseBody, teamInviteSchema } from '../../../lib/validation'
-import { canAssignRole } from '../../../lib/permissions'
+import { canAssignRole, normalizeTeamRole } from '../../../lib/permissions'
 import type { TeamRole } from '../../../types'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -28,7 +28,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     const { teamId, emails, role } = parsed.data
-    const assignedRole = role || 'MEMBER'
+    // Older role names still sent by a client are saved as the current role they read as.
+    const assignedRole = normalizeTeamRole(role) ?? 'DRIVER'
     const normalizedEmails = [...new Set(emails.map((e) => e.toLowerCase()))]
 
     const team = await prisma.team.findFirst({
@@ -59,8 +60,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const assignerRole: TeamRole | undefined =
       team.ownerId === session.user.id
         ? 'OWNER'
-        : (team.members.find((member) => member.userId === session.user.id && member.status === 'ACCEPTED')?.role as
-            TeamRole | undefined)
+        : normalizeTeamRole(
+            team.members.find((member) => member.userId === session.user.id && member.status === 'ACCEPTED')?.role
+          )
     if (!assignerRole || !canAssignRole(assignerRole, assignedRole)) {
       return res.status(403).json({ error: 'You do not have permission to assign this role' })
     }

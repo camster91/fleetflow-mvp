@@ -77,12 +77,12 @@ describe('PUT/DELETE /api/team — authorization', () => {
       team: { ownerId: 'owner-1' },
     })
     ;(prisma.teamMember.findFirst as jest.Mock).mockResolvedValue(null)
-    ;(prisma.teamMember.update as jest.Mock).mockResolvedValue({ id: 'm1', role: 'MANAGER' })
+    ;(prisma.teamMember.update as jest.Mock).mockResolvedValue({ id: 'm1', role: 'DISPATCHER' })
 
     const { req, res } = createMocks({
       method: 'PUT',
       headers: { host: 'localhost:3000', origin: 'http://localhost:3000' },
-      body: { memberId: 'm1', role: 'MANAGER' },
+      body: { memberId: 'm1', role: 'DISPATCHER' },
     })
     await handler(req as any, res as any)
     expect(res._getStatusCode()).toBe(200)
@@ -121,7 +121,7 @@ describe('PUT/DELETE /api/team — authorization', () => {
     const { req, res } = createMocks({
       method: 'PUT',
       headers: { host: 'localhost:3000', origin: 'http://localhost:3000' },
-      body: { memberId: 'owner-membership', role: 'MEMBER' },
+      body: { memberId: 'owner-membership', role: 'DRIVER' },
     })
 
     await handler(req as any, res as any)
@@ -182,7 +182,7 @@ describe('PUT/DELETE /api/team — admins are peers', () => {
   it('forbids an admin from demoting another admin', async () => {
     actAs('admin-1', 'ADMIN')
     targetMember('ADMIN')
-    const { req, res } = createMocks({ method: 'PUT', headers, body: { memberId: 'm-target', role: 'VIEWER' } })
+    const { req, res } = createMocks({ method: 'PUT', headers, body: { memberId: 'm-target', role: 'DRIVER' } })
     await handler(req as any, res as any)
     expect(res._getStatusCode()).toBe(403)
     expect(prisma.teamMember.update).not.toHaveBeenCalled()
@@ -201,7 +201,7 @@ describe('PUT/DELETE /api/team — admins are peers', () => {
     actAs('admin-1', 'ADMIN')
     targetMember('MEMBER', 'member-1')
     ;(prisma.teamMember.update as jest.Mock).mockResolvedValue({})
-    const put = createMocks({ method: 'PUT', headers, body: { memberId: 'm-target', role: 'VIEWER' } })
+    const put = createMocks({ method: 'PUT', headers, body: { memberId: 'm-target', role: 'DRIVER' } })
     await handler(put.req as any, put.res as any)
     expect(put.res._getStatusCode()).toBe(200)
 
@@ -223,7 +223,7 @@ describe('PUT/DELETE /api/team — admins are peers', () => {
     actAs('owner-1', null)
     targetMember('ADMIN')
     ;(prisma.teamMember.update as jest.Mock).mockResolvedValue({})
-    const put = createMocks({ method: 'PUT', headers, body: { memberId: 'm-target', role: 'MEMBER' } })
+    const put = createMocks({ method: 'PUT', headers, body: { memberId: 'm-target', role: 'DRIVER' } })
     await handler(put.req as any, put.res as any)
     expect(put.res._getStatusCode()).toBe(200)
 

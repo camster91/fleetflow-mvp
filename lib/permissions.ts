@@ -5,10 +5,40 @@
 import { TeamRole } from '../types'
 
 /**
+ * Three roles cover the jobs: Admin (runs the business, manages the team), Dispatcher (runs the day:
+ * deliveries, drivers, vehicles, maintenance, clients) and Driver (their own stops). The owner shows
+ * as Owner. Older roles stay in the database and are read as the closest of the three, never as a
+ * role with more access than an admin gave: managers and technicians become dispatchers; members
+ * and viewers, who could not change anything, become drivers.
+ */
+export const TEAM_ROLE_CHOICES: TeamRole[] = ['ADMIN', 'DISPATCHER', 'DRIVER']
+
+const CURRENT_ROLE: Record<string, TeamRole> = {
+  OWNER: 'OWNER',
+  ADMIN: 'ADMIN',
+  MANAGER: 'DISPATCHER',
+  DISPATCHER: 'DISPATCHER',
+  TECHNICIAN: 'DISPATCHER',
+  DRIVER: 'DRIVER',
+  MEMBER: 'DRIVER',
+  VIEWER: 'DRIVER',
+}
+
+/** The current role for a stored role value, or undefined for anything unknown. */
+export function normalizeTeamRole(role: unknown): TeamRole | undefined {
+  return typeof role === 'string' && Object.prototype.hasOwnProperty.call(CURRENT_ROLE, role)
+    ? CURRENT_ROLE[role]
+    : undefined
+}
+
+/** Stored values that read as Driver, for database queries that look for drivers. */
+export const DRIVER_ROLE_VALUES = Object.keys(CURRENT_ROLE).filter((role) => CURRENT_ROLE[role] === 'DRIVER')
+
+/**
  * Check if a role can manage vehicles (add, edit, delete, assign)
  */
 export function canManageVehicles(role: TeamRole): boolean {
-  return ['OWNER', 'ADMIN', 'MANAGER'].includes(role)
+  return ['OWNER', 'ADMIN', 'MANAGER', 'DISPATCHER'].includes(role)
 }
 
 /**
@@ -18,8 +48,8 @@ export function canViewVehicles(role: TeamRole): boolean {
   return ['OWNER', 'ADMIN', 'MANAGER', 'DISPATCHER', 'DRIVER', 'MEMBER', 'VIEWER'].includes(role)
 }
 
-const OPERATIONAL_MANAGERS: TeamRole[] = ['OWNER', 'ADMIN', 'MANAGER']
-const BUSINESS_READERS: TeamRole[] = ['OWNER', 'ADMIN', 'MANAGER', 'MEMBER', 'VIEWER']
+const OPERATIONAL_MANAGERS: TeamRole[] = ['OWNER', 'ADMIN', 'MANAGER', 'DISPATCHER']
+const BUSINESS_READERS: TeamRole[] = ['OWNER', 'ADMIN', 'MANAGER', 'DISPATCHER', 'MEMBER', 'VIEWER']
 
 export function canViewBusinessData(role: TeamRole): boolean {
   return BUSINESS_READERS.includes(role)
@@ -52,7 +82,7 @@ export function canManageTeam(role: TeamRole): boolean {
  * Check if a role can view team members
  */
 export function canViewTeam(role: TeamRole): boolean {
-  return ['OWNER', 'ADMIN', 'MANAGER', 'MEMBER', 'VIEWER'].includes(role)
+  return ['OWNER', 'ADMIN', 'MANAGER', 'DISPATCHER', 'MEMBER', 'VIEWER'].includes(role)
 }
 
 /**
@@ -92,14 +122,14 @@ export function canManageSettings(role: TeamRole): boolean {
  * Check if a role can manage maintenance schedules
  */
 export function canManageMaintenance(role: TeamRole): boolean {
-  return ['OWNER', 'ADMIN', 'MANAGER', 'TECHNICIAN'].includes(role)
+  return ['OWNER', 'ADMIN', 'MANAGER', 'DISPATCHER', 'TECHNICIAN'].includes(role)
 }
 
 /**
  * Check if a role can view maintenance schedules
  */
 export function canViewMaintenance(role: TeamRole): boolean {
-  return ['OWNER', 'ADMIN', 'MANAGER', 'TECHNICIAN', 'DRIVER', 'MEMBER', 'VIEWER'].includes(role)
+  return ['OWNER', 'ADMIN', 'MANAGER', 'DISPATCHER', 'TECHNICIAN', 'DRIVER', 'MEMBER', 'VIEWER'].includes(role)
 }
 
 /**
@@ -120,7 +150,7 @@ export function canViewDeliveries(role: TeamRole): boolean {
  * Check if a role can manage drivers
  */
 export function canManageDrivers(role: TeamRole): boolean {
-  return ['OWNER', 'ADMIN', 'MANAGER'].includes(role)
+  return ['OWNER', 'ADMIN', 'MANAGER', 'DISPATCHER'].includes(role)
 }
 export function canViewClients(role: TeamRole): boolean {
   return [...BUSINESS_READERS, 'DISPATCHER'].includes(role)
@@ -192,11 +222,11 @@ export function getRoleDisplayName(role: TeamRole): string {
 export function getRoleDescription(role: TeamRole): string {
   const descriptions: Record<TeamRole, string> = {
     OWNER: 'Full access to everything including team deletion',
-    ADMIN: 'Can manage everything except team deletion',
+    ADMIN: 'Everything, including the team and settings',
     MANAGER: 'Can manage vehicles, drivers, and maintenance',
-    DISPATCHER: 'Can coordinate and update deliveries',
+    DISPATCHER: 'Plans deliveries, assigns drivers, and keeps vehicles, maintenance and clients up to date',
     TECHNICIAN: 'Can review and update maintenance work',
-    DRIVER: 'Can view assigned operational work',
+    DRIVER: 'Sees and updates their own stops on their phone',
     MEMBER: 'Can view and update assigned items',
     VIEWER: 'View-only access to all data',
   }
@@ -229,26 +259,12 @@ export function getAllRoles(): Array<{
   description: string
   color: string
 }> {
-  return [
-    { value: 'OWNER', label: 'Owner', description: getRoleDescription('OWNER'), color: getRoleColor('OWNER') },
-    { value: 'ADMIN', label: 'Admin', description: getRoleDescription('ADMIN'), color: getRoleColor('ADMIN') },
-    { value: 'MANAGER', label: 'Manager', description: getRoleDescription('MANAGER'), color: getRoleColor('MANAGER') },
-    {
-      value: 'DISPATCHER',
-      label: 'Dispatcher',
-      description: getRoleDescription('DISPATCHER'),
-      color: getRoleColor('DISPATCHER'),
-    },
-    {
-      value: 'TECHNICIAN',
-      label: 'Technician',
-      description: getRoleDescription('TECHNICIAN'),
-      color: getRoleColor('TECHNICIAN'),
-    },
-    { value: 'DRIVER', label: 'Driver', description: getRoleDescription('DRIVER'), color: getRoleColor('DRIVER') },
-    { value: 'MEMBER', label: 'Member', description: getRoleDescription('MEMBER'), color: getRoleColor('MEMBER') },
-    { value: 'VIEWER', label: 'Viewer', description: getRoleDescription('VIEWER'), color: getRoleColor('VIEWER') },
-  ]
+  return (['OWNER', ...TEAM_ROLE_CHOICES] as TeamRole[]).map((value) => ({
+    value,
+    label: getRoleDisplayName(value),
+    description: getRoleDescription(value),
+    color: getRoleColor(value),
+  }))
 }
 
 /**
@@ -256,13 +272,11 @@ export function getAllRoles(): Array<{
  */
 export function canAssignRole(assignerRole: TeamRole, targetRole: TeamRole): boolean {
   // Ownership is represented by Team.ownerId and requires a dedicated transfer.
-  // Ordinary role changes may assign every non-owner role.
-  if (assignerRole === 'OWNER') return targetRole !== 'OWNER'
+  // Ordinary role changes may assign only the three current roles.
+  if (assignerRole === 'OWNER') return TEAM_ROLE_CHOICES.includes(targetRole)
 
-  // Admin can assign Manager, Member, and Viewer roles
-  if (assignerRole === 'ADMIN') {
-    return ['MANAGER', 'DISPATCHER', 'TECHNICIAN', 'DRIVER', 'MEMBER', 'VIEWER'].includes(targetRole)
-  }
+  // Admins are peers: an admin may give anyone the other two roles.
+  if (assignerRole === 'ADMIN') return targetRole === 'DISPATCHER' || targetRole === 'DRIVER'
 
   // Others cannot assign roles
   return false
@@ -272,11 +286,5 @@ export function canAssignRole(assignerRole: TeamRole, targetRole: TeamRole): boo
  * Get assignable roles for a given role
  */
 export function getAssignableRoles(assignerRole: TeamRole): TeamRole[] {
-  if (assignerRole === 'OWNER') {
-    return ['ADMIN', 'MANAGER', 'DISPATCHER', 'TECHNICIAN', 'DRIVER', 'MEMBER', 'VIEWER']
-  }
-  if (assignerRole === 'ADMIN') {
-    return ['MANAGER', 'DISPATCHER', 'TECHNICIAN', 'DRIVER', 'MEMBER', 'VIEWER']
-  }
-  return []
+  return TEAM_ROLE_CHOICES.filter((role) => canAssignRole(assignerRole, role))
 }

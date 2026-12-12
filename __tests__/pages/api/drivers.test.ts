@@ -19,7 +19,13 @@ describe('/api/drivers', () => {
     const { req, res } = createMocks({ method: 'GET' })
     await handler(req, res)
     expect(findMany).toHaveBeenCalledWith({
-      where: { teamId: 'team-a', status: 'ACCEPTED', role: 'DRIVER', userId: { not: null } },
+      // Older Member and Viewer roles are read as Driver, so they can be assigned too.
+      where: {
+        teamId: 'team-a',
+        status: 'ACCEPTED',
+        role: { in: ['DRIVER', 'MEMBER', 'VIEWER'] },
+        userId: { not: null },
+      },
       select: { user: { select: { id: true, name: true, email: true } } },
       orderBy: { user: { name: 'asc' } },
       take: 100,

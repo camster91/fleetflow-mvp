@@ -1,3 +1,5 @@
+import { DRIVER_ROLE_VALUES } from './permissions'
+
 type Tenant = { ownerId: string; teamId: string | null }
 type Db = { user: { findFirst(args: unknown): Promise<{ id: string; name: string | null; email: string } | null> } }
 
@@ -10,7 +12,11 @@ export async function resolveDriverAssignment(db: Db, tenant: Tenant, value: unk
         id: value,
         OR: [
           { id: tenant.ownerId },
-          { teamMemberships: { some: { teamId: tenant.teamId, status: 'ACCEPTED', role: 'DRIVER' } } },
+          {
+            teamMemberships: {
+              some: { teamId: tenant.teamId, status: 'ACCEPTED', role: { in: DRIVER_ROLE_VALUES } },
+            },
+          },
         ],
       }
     : { id: value }

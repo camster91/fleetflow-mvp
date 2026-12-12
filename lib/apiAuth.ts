@@ -4,7 +4,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { getServerSession, authOptions, type Session } from './auth'
 import { prisma } from './prisma'
-import { canManageTeam } from './permissions'
+import { canManageTeam, normalizeTeamRole } from './permissions'
 import type { TeamRole } from '../types'
 import { parse as parseCookie } from 'cookie'
 
@@ -77,7 +77,8 @@ export async function resolveTenantContext(userId: string, selectedTeamId?: stri
     throw new TenantContextError('TENANT_SELECTION_REQUIRED', 'Select a workspace before accessing business data')
   }
 
-  const membershipRole = team.members[0]?.role as TeamRole | undefined
+  // Older role values are read as one of the three current roles (lib/permissions).
+  const membershipRole = normalizeTeamRole(team.members[0]?.role)
   const role = team.ownerId === userId ? 'OWNER' : membershipRole === 'OWNER' ? undefined : membershipRole
   if (!role) {
     throw new TenantContextError('TENANT_FORBIDDEN', 'Workspace access denied')
@@ -208,7 +209,7 @@ export async function getTeamMemberManageContext(userId: string, memberId: strin
   const userMembership = await prisma.teamMember.findFirst({
     where: { teamId: member.teamId, userId, status: 'ACCEPTED' },
   })
-  const membershipRole = userMembership?.role as TeamRole | undefined
+  const membershipRole = normalizeTeamRole(userMembership?.role)
   const role = isOwner ? 'OWNER' : membershipRole === 'OWNER' ? undefined : membershipRole
   const canManage = !!role && canManageTeam(role)
 

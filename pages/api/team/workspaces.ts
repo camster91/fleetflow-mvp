@@ -3,6 +3,7 @@ import { parse as parseCookie } from 'cookie'
 import { prisma } from '../../../lib/prisma'
 import { assertSameOrigin, requireSession, resolveTenantContext, TenantContextError } from '../../../lib/apiAuth'
 import { TEAM_COOKIE_NAME, teamCookie } from '../../../lib/authCookies'
+import { normalizeTeamRole } from '../../../lib/permissions'
 
 const COOKIE_NAME = TEAM_COOKIE_NAME
 
@@ -35,7 +36,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       workspaces: teams.map((team) => ({
         id: team.id,
         name: team.name,
-        role: team.ownerId === userId ? 'OWNER' : team.members[0]?.role,
+        role: team.ownerId === userId ? 'OWNER' : (normalizeTeamRole(team.members[0]?.role) ?? team.members[0]?.role),
       })),
     })
   }
