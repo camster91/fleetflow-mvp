@@ -83,10 +83,11 @@ const content = {
       'Where is capacity constrained?',
       'Which team changes unblock work?',
     ],
+    // Planning today's stops comes first; drivers and vehicles are what a new owner sets up for it.
     actions: [
-      ['Review maintenance', '/maintenance'],
-      ['Add vehicle', '/vehicles'],
-      ['Manage team', '/team'],
+      ['Plan deliveries', '/deliveries'],
+      ['Add a driver', '/team'],
+      ['Add a vehicle', '/vehicles'],
     ],
   },
   dispatcher: {
