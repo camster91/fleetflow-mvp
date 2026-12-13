@@ -1,5 +1,17 @@
 import { useState, useEffect } from 'react'
-import { Package, MapPin, User, Calendar, Clock, FileText, Phone, Mail, Building, Navigation } from 'lucide-react'
+import {
+  Package,
+  MapPin,
+  User,
+  Calendar,
+  Clock,
+  FileText,
+  Phone,
+  Mail,
+  Building,
+  Navigation,
+  ChevronDown,
+} from 'lucide-react'
 import FormModal from './FormModal'
 import * as dataService from '../services/dataServiceWithSync'
 import * as recentItems from '../services/recentItems'
@@ -79,6 +91,8 @@ export default function DeliveryFormModal({
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [selectedClient, setSelectedClient] = useState<dataService.Client | null>(null)
+  // A new delivery starts with the few fields needed to plan a stop; the rest opens on request.
+  const [showMore, setShowMore] = useState(false)
   const [drivers, setDrivers] = useState<dataService.DriverOption[]>([])
   const [driversUnavailable, setDriversUnavailable] = useState(false)
   useEffect(() => {
@@ -150,6 +164,7 @@ export default function DeliveryFormModal({
       setErrors({})
       setIsSubmitting(false)
       setSelectedClient(null)
+      setShowMore(false)
     }
   }, [isOpen, delivery])
 
@@ -290,6 +305,9 @@ export default function DeliveryFormModal({
     }
   }
 
+  // Editing shows every field; a hidden field with an error opens so the error can be seen.
+  const showAll = isEditing || showMore || !!errors.contactEmail || !!errors.progress
+
   return (
     <FormModal isOpen={isOpen} onClose={onClose} title={isEditing ? 'Edit Delivery' : 'Add New Delivery'} size="xl">
       <form onSubmit={handleSubmit} className="space-y-6">
@@ -414,8 +432,8 @@ export default function DeliveryFormModal({
               )}
             </div>
 
-            {/* Status */}
-            <div>
+            {/* Status: a new delivery starts as pending */}
+            <div hidden={!showAll}>
               <label className="block text-sm font-medium text-gray-700 mb-1">Delivery Status</label>
               <div className="flex flex-wrap gap-2">
                 {STATUS_OPTIONS.map((status) => (
@@ -450,7 +468,7 @@ export default function DeliveryFormModal({
             </div>
 
             {/* Estimated Arrival */}
-            <div>
+            <div hidden={!showAll}>
               <label className="block text-sm font-medium text-gray-700 mb-1">Estimated Arrival</label>
               <div className="relative">
                 <Clock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -466,7 +484,7 @@ export default function DeliveryFormModal({
         </div>
 
         {/* Progress */}
-        <div className="space-y-4">
+        <div className="space-y-4" hidden={!showAll}>
           <h4 className="text-sm font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-2">
             <Navigation className="h-4 w-4" />
             Delivery Progress
@@ -505,7 +523,7 @@ export default function DeliveryFormModal({
         </div>
 
         {/* Contact Information */}
-        <div className="space-y-4">
+        <div className="space-y-4" hidden={!showAll}>
           <h4 className="text-sm font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-2">
             <Phone className="h-4 w-4" />
             Contact Information
@@ -563,7 +581,7 @@ export default function DeliveryFormModal({
         </div>
 
         {/* Delivery Instructions */}
-        <div className="space-y-4">
+        <div className="space-y-4" hidden={!showAll}>
           <h4 className="text-sm font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-2">
             <Navigation className="h-4 w-4" />
             Delivery Instructions
@@ -634,7 +652,7 @@ export default function DeliveryFormModal({
         </div>
 
         {/* Notes */}
-        <div className="space-y-4">
+        <div className="space-y-4" hidden={!showAll}>
           <h4 className="text-sm font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-2">
             <FileText className="h-4 w-4" />
             Additional Notes
@@ -648,6 +666,17 @@ export default function DeliveryFormModal({
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition resize-none"
           />
         </div>
+
+        {!showAll && (
+          <button
+            type="button"
+            onClick={() => setShowMore(true)}
+            className="flex items-center gap-1 text-sm font-medium text-primary-600 hover:text-primary-700"
+          >
+            <ChevronDown className="h-4 w-4" />
+            More details
+          </button>
+        )}
 
         {/* Error Message */}
         {errors.submit && (

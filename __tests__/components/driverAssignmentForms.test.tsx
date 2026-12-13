@@ -121,4 +121,30 @@ describe('stable driver form assignment', () => {
       )
     )
   })
+  it('opens a new delivery with only the planning fields, and the rest behind More details', async () => {
+    const { rerender } = render(<DeliveryFormModal isOpen onClose={jest.fn()} onSubmit={jest.fn()} />)
+    await screen.findByRole('option', { name: 'Alex · iver-b' })
+    expect(screen.getByText('Contact Information')).not.toBeVisible()
+    expect(screen.getByText('Delivery Status')).not.toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'More details' }))
+    expect(screen.getByText('Contact Information')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'More details' })).not.toBeInTheDocument()
+    rerender(
+      <DeliveryFormModal
+        isOpen
+        onClose={jest.fn()}
+        onSubmit={jest.fn()}
+        delivery={{
+          id: 'd1',
+          customer: 'Customer',
+          address: '1 Road',
+          status: 'pending',
+          driver: '',
+          items: 1,
+          progress: 0,
+        }}
+      />
+    )
+    expect(screen.getByText('Delivery Status')).toBeVisible()
+  })
 })
