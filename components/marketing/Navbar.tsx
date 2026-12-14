@@ -21,12 +21,20 @@ export function Navbar() {
         <Link href="/" className="flex items-center">
           <Image src="/brand/logo/logo-horizontal.svg" alt="Stopline" width={160} height={32} className="h-8 w-auto" />
         </Link>
-        <Link
-          href="/auth/login"
-          className="inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800"
-        >
-          Sign in
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/auth/login"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl px-3 py-2 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-50"
+          >
+            Sign in
+          </Link>
+          <Link
+            href="/auth/signup"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800"
+          >
+            Create account
+          </Link>
+        </div>
       </div>
     </nav>
   )
