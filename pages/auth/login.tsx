@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Head from 'next/head'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { signIn } from '@/lib/session'
@@ -59,6 +60,9 @@ export default function LoginPage() {
 
   return (
     <AuthLayout title="Welcome Back" subtitle="Sign in to manage your fleet operations">
+      <Head>
+        <title>Sign in | Stopline</title>
+      </Head>
       <div className="text-center mb-8">
         <h2 className="text-2xl font-bold text-slate-900">
           {needsCode ? 'Two-factor authentication' : 'Sign in to your account'}
