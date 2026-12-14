@@ -17,7 +17,7 @@ export function Footer() {
               />
             </Link>
             <p className="max-w-xs text-sm text-slate-400">
-              Modern fleet management software for delivery services, logistics, and transportation companies.
+              Simple delivery dispatch for small businesses and their drivers.
             </p>
           </div>
         </div>
