@@ -107,4 +107,13 @@ describe('MCP tools', () => {
       if (tool.readOnly) expect(method).toBe('GET')
     }
   })
+
+  it('let the AI reschedule maintenance', () => {
+    const update = TOOLS.find((t) => t.name === 'update_maintenance')!
+    const schema = z.object(update.input).strict()
+    expect(
+      schema.safeParse({ id: 'm1', dueDate: '2027-01-15', notes: 'Bring the spare', partsNeeded: ['filter'] }).success
+    ).toBe(true)
+    expect(schema.safeParse({ id: 'm1', dueDate: 'next week' }).success).toBe(false)
+  })
 })

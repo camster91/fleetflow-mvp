@@ -44,6 +44,15 @@ export interface ToolDef {
   destructive?: boolean
   /** Builds the API request from the tool's arguments. */
   call: (args: Record<string, unknown>) => ApiCall
+  /**
+   * For routes that save the whole record (the app's screens send every field): read the current
+   * record first and send it back with the changes on top, so fields the AI left out are kept.
+   */
+  mergeWithCurrent?: {
+    read: (args: Record<string, unknown>) => ApiCall
+    /** Fields of the current record not to send back (ids, timestamps, the driver assignment). */
+    omit: string[]
+  }
 }
 
 const id = (what: string) => z.string().min(1).max(64).describe(`The ${what} id`)
@@ -80,7 +89,69 @@ function withoutId(args: Record<string, unknown>, key = 'id') {
   return rest
 }
 
+const text = (max: number) => z.string().max(max)
+const dateText = z.string().max(40).describe('Date, YYYY-MM-DD')
+const location = z
+  .object({
+    lat: z.number().min(-90).max(90),
+    lng: z.number().min(-180).max(180),
+    address: text(500).optional(),
+    notes: text(2000).optional(),
+  })
+  .describe('Map point')
+const contact = z.object({
+  name: text(200),
+  phone: text(50).optional(),
+  email: text(254).optional(),
+  department: text(200).optional(),
+  availability: text(200).optional(),
+})
+
+/** Every client field the app stores (the clients routes save what they are sent). */
+const clientFields: z.ZodRawShape = {
+  ...clientBodySchema.shape,
+  type: z.enum(CLIENT_TYPES).optional(),
+  website: text(500).optional(),
+  businessHours: text(500).optional(),
+  notes: text(2000).optional(),
+  lastDeliveryDate: dateText.optional(),
+  deliveryFrequency: z.enum(['daily', 'weekly', 'bi-weekly', 'monthly', 'as-needed']).optional(),
+  rating: z.number().min(0).max(5).optional(),
+  contactPerson: contact.optional(),
+  preferredDeliveryTimes: z.array(text(100)).max(20).optional(),
+  accessCodes: z.array(text(100)).max(50).optional(),
+  specialRequirements: z.array(text(500)).max(50).optional(),
+  primaryLocation: location.optional(),
+  parkingLocation: location.optional(),
+  dropoffLocation: location.optional(),
+  parkingInstructions: text(2000).optional(),
+  dropoffInstructions: text(2000).optional(),
+  securityNotes: text(2000).optional(),
+}
+
+/** Every vehicle field the app stores. */
+const vehicleFields: z.ZodRawShape = {
+  ...vehicleBodySchema.omit({ driver: true }).shape,
+  eta: text(100).nullable().optional(),
+  maintenanceDue: z.boolean().optional(),
+  year: z.number().int().min(1900).max(2100).nullable().optional(),
+  fuelLevel: z.number().min(0).max(100).nullable().optional().describe('Percent'),
+  lastService: dateText.nullable().optional(),
+  nextService: dateText.nullable().optional(),
+}
+
 const TEAM_ROLES = ['ADMIN', 'MANAGER', 'DISPATCHER', 'TECHNICIAN', 'DRIVER', 'MEMBER', 'VIEWER'] as const
+/** The current record minus `omit`, with `changes` on top. */
+export function mergeChanges(current: unknown, changes: unknown, omit: string[]): Record<string, unknown> {
+  const base: Record<string, unknown> = {}
+  if (current && typeof current === 'object') {
+    for (const [key, value] of Object.entries(current)) {
+      if (!omit.includes(key) && value !== undefined) base[key] = value
+    }
+  }
+  return { ...base, ...(changes as Record<string, unknown>) }
+}
+
 const CONFIRM_DELETE = 'Only call this after the person has clearly said yes to deleting this exact item.'
 
 export const TOOLS: ToolDef[] = [
@@ -244,7 +315,7 @@ export const TOOLS: ToolDef[] = [
     name: 'create_vehicle',
     title: 'Add a vehicle',
     description: 'Adds a vehicle. Name is required. To give it to a driver, pass assignedDriverId from list_drivers.',
-    input: { ...vehicleBodySchema.omit({ driver: true }).shape, name: z.string().min(1).max(120) },
+    input: { ...vehicleFields, name: z.string().min(1).max(120) },
     call: (a) => ({ method: 'POST', path: '/api/vehicles', body: a }),
   },
   {
@@ -252,8 +323,12 @@ export const TOOLS: ToolDef[] = [
     title: 'Edit a vehicle',
     description:
       'Changes a vehicle’s name, status, driver (assignedDriverId, or null to unassign), location, mileage, type or plate. Send only the fields to change.',
-    input: { ...vehicleBodySchema.omit({ driver: true }).shape, id: id('vehicle') },
+    input: { ...vehicleFields, id: id('vehicle') },
     call: (a) => ({ method: 'PUT', path: `/api/vehicles/${enc(a.id)}`, body: withoutId(a) }),
+    mergeWithCurrent: {
+      read: (a) => ({ method: 'GET', path: `/api/vehicles/${enc(a.id)}` }),
+      omit: ['id', 'driver', 'assignedDriverId', 'lastUpdated', 'createdAt', 'updatedAt'],
+    },
   },
   {
     name: 'delete_vehicle',
@@ -311,7 +386,11 @@ export const TOOLS: ToolDef[] = [
     name: 'update_maintenance',
     title: 'Edit maintenance',
     description: 'Changes a maintenance task, or marks it done with completed: true. Send only the fields to change.',
-    input: { ...maintenanceBodySchema.shape, id: id('maintenance task') },
+    input: {
+      ...maintenanceCreateValuesSchema.omit({ vehicle: true }).partial().shape,
+      ...maintenanceBodySchema.shape,
+      id: id('maintenance task'),
+    },
     call: (a) => ({ method: 'PUT', path: `/api/maintenance/${enc(a.id)}`, body: withoutId(a) }),
   },
   {
@@ -344,20 +423,19 @@ export const TOOLS: ToolDef[] = [
     name: 'create_client',
     title: 'Add a client',
     description: `Adds a client (a place you deliver to). Name and address are required. Type is one of: ${CLIENT_TYPES.join(', ')}.`,
-    input: {
-      ...clientBodySchema.shape,
-      name: z.string().min(1).max(200),
-      address: z.string().min(1).max(500),
-      type: z.enum(CLIENT_TYPES).optional(),
-    },
+    input: { ...clientFields, name: z.string().min(1).max(200), address: z.string().min(1).max(500) },
     call: (a) => ({ method: 'POST', path: '/api/clients', body: a }),
   },
   {
     name: 'update_client',
     title: 'Edit a client',
     description: 'Changes a client’s details. Send only the fields to change.',
-    input: { ...clientBodySchema.shape, type: z.enum(CLIENT_TYPES).optional(), id: id('client') },
+    input: { ...clientFields, id: id('client') },
     call: (a) => ({ method: 'PUT', path: `/api/clients/${enc(a.id)}`, body: withoutId(a) }),
+    mergeWithCurrent: {
+      read: (a) => ({ method: 'GET', path: `/api/clients/${enc(a.id)}` }),
+      omit: ['id', 'created', 'updated'],
+    },
   },
   {
     name: 'delete_client',

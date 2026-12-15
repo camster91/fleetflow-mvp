@@ -5,7 +5,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { callApi, ConnectionRevokedError, type BridgeEnv, type ConnectionProps } from './bridge'
-import { TOOLS, workspaceIdShape } from './tools'
+import { mergeChanges, TOOLS, workspaceIdShape } from './tools'
 
 export const SERVER_INSTRUCTIONS = [
   'Stopline is delivery dispatch for small teams: deliveries (stops), drivers, vehicles, maintenance, clients and the team.',
@@ -58,7 +58,14 @@ export function buildServer(
       async (args: Record<string, unknown>) => {
         const { workspaceId, ...rest } = args
         try {
-          const result = await callApi(env, appFetch, origin, props, tool.call(rest), workspaceId as string | undefined)
+          const workspace = workspaceId as string | undefined
+          let call = tool.call(rest)
+          if (tool.mergeWithCurrent) {
+            const current = await callApi(env, appFetch, origin, props, tool.mergeWithCurrent.read(rest), workspace)
+            if (!current.ok) return textResult(errorMessage(current.status, current.data), true)
+            call = { ...call, body: mergeChanges(current.data, call.body, tool.mergeWithCurrent.omit) }
+          }
+          const result = await callApi(env, appFetch, origin, props, call, workspace)
           return result.ok
             ? textResult(result.data ?? { ok: true })
             : textResult(errorMessage(result.status, result.data), true)

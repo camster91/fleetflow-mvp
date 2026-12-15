@@ -115,4 +115,45 @@ describe('MCP server', () => {
     expect(JSON.stringify(body)).toMatch(/error|invalid/i)
     expect(appFetch).not.toHaveBeenCalled()
   })
+
+  it('keeps fields the AI left out when a route saves the whole record', async () => {
+    const seen: Request[] = []
+    const appFetch = async (r: Request) => {
+      seen.push(r)
+      if (r.method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            id: 'v1',
+            name: 'Van 1',
+            mileage: 42000,
+            licensePlate: 'ABC 123',
+            driver: 'Ana',
+            assignedDriverId: 'u9',
+          })
+        )
+      }
+      return new Response(JSON.stringify({ id: 'v1' }))
+    }
+    const body = await rpc(fakeEnv(user), appFetch, 'tools/call', {
+      name: 'update_vehicle',
+      arguments: { id: 'v1', status: 'inactive' },
+    })
+    expect(body.result.isError).toBe(false)
+    expect(seen.map((r) => r.method)).toEqual(['GET', 'PUT'])
+    expect(await seen[1].json()).toEqual({ name: 'Van 1', mileage: 42000, licensePlate: 'ABC 123', status: 'inactive' })
+  })
+
+  it('does not save when the current record cannot be read', async () => {
+    const seen: Request[] = []
+    const appFetch = async (r: Request) => {
+      seen.push(r)
+      return new Response(JSON.stringify({ error: 'Not found' }), { status: 404 })
+    }
+    const body = await rpc(fakeEnv(user), appFetch, 'tools/call', {
+      name: 'update_client',
+      arguments: { id: 'c1', phone: '416-555-0100' },
+    })
+    expect(body.result.isError).toBe(true)
+    expect(seen.map((r) => r.method)).toEqual(['GET'])
+  })
 })
