@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
   <title id="title">Stopline icon</title>
   <rect width="64" height="64" rx="18" fill="#123C36"/>
-  <path d="M16 18l16 30 16-30" fill="none" stroke="#B8F36B" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="16" cy="18" r="4" fill="#fff"/><circle cx="48" cy="18" r="4" fill="#fff"/>
+  <path d="M44 18H25C18.5 18 18.5 32 25 32H39C45.5 32 45.5 46 39 46H20" transform="scale(1)" fill="none" stroke="#B8F36B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="44" cy="18" r="4.5" fill="#fff"/><circle cx="20" cy="46" r="4.5" fill="#fff"/>
 </svg>
