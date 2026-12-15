@@ -39,3 +39,13 @@ For the local database, add `-- --local`.
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Use Stopline from an AI app (MCP)
+
+Claude, ChatGPT and other AI apps can run Stopline over MCP at `https://stopline.app/mcp`. People connect from **Settings > Connect AI**, sign in, pick a workspace and click Connect.
+
+- `worker.ts` is the Worker entry: it wraps the OpenNext app with `@cloudflare/workers-oauth-provider`, which serves OAuth discovery, `/oauth/token` and `/oauth/register`, and protects `/mcp`. The approval page is `pages/oauth/authorize.tsx`.
+- `mcp/tools.ts` lists every tool. Each tool calls an existing API route as the connected person (`mcp/bridge.ts` signs a 5-minute session token), so routes keep doing all validation and permission checks. Add a tool there when you add an API route; `__tests__/mcp/tools.test.ts` fails if a feature route has no tool.
+- Person-only on purpose: sign-in, passwords, two-step sign-in, accepting invites and approving AI apps.
+- "Log out everywhere" or a password change disconnects AI apps too. People can also disconnect one app from Settings > Connect AI.
+- OAuth data lives in the `OAUTH_KV` namespace. The MCP address comes from `NEXTAUTH_URL`.
