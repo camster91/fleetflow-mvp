@@ -18,6 +18,7 @@ import {
   MoreHorizontal,
   Building,
   ShieldCheck,
+  Bot,
 } from 'lucide-react'
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher'
 import { useWorkspaceRole } from '@/hooks/useWorkspaceRole'
@@ -255,6 +256,13 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 >
                   <ShieldCheck className="h-4 w-4" />
                   <span>Security</span>
+                </Link>
+                <Link
+                  href="/settings/ai"
+                  className="flex items-center space-x-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                >
+                  <Bot className="h-4 w-4" />
+                  <span>Connect AI</span>
                 </Link>
                 <button
                   onClick={() => signOut({ callbackUrl: '/auth/login' })}

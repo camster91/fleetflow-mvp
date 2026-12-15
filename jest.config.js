@@ -64,7 +64,7 @@ const config = {
     {
       displayName: 'unit',
       testEnvironment: 'node',
-      testMatch: ['<rootDir>/__tests__/lib/**/*.test.ts'],
+      testMatch: ['<rootDir>/__tests__/lib/**/*.test.ts', '<rootDir>/__tests__/mcp/**/*.test.ts'],
       moduleNameMapper: {
         ...WORKER_STUBS,
         '^@/(.*)$': '<rootDir>/$1',

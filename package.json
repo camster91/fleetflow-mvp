@@ -22,11 +22,16 @@
     "account-link": "node scripts/account-link.mjs"
   },
   "dependencies": {
+    "@cloudflare/workers-oauth-provider": "^1.4.2",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@opennextjs/cloudflare": "^1.21.0",
     "@prisma/adapter-d1": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@tailwindcss/postcss": "^4.3.5",
+    "@types/bcryptjs": "^2.4.6",
+    "bcryptjs": "^3.0.3",
     "cookie": "^1.0.0",
+    "date-fns": "^4.4.0",
     "jose": "^6.3.1",
     "lucide-react": "^0.577.0",
     "next": "^16.5.1",
@@ -38,10 +43,7 @@
     "react-hot-toast": "^2.6.1",
     "speakeasy": "^2.0.0",
     "tailwindcss": "^4.3.3",
-    "zod": "^3.25.76",
-    "bcryptjs": "^3.0.3",
-    "@types/bcryptjs": "^2.4.6",
-    "date-fns": "^4.4.0"
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

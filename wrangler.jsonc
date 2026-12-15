@@ -2,9 +2,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "fleetvera",
   "account_id": "1b2e351cbb39ab6b80efe36ca3577fe5",
-  "main": ".open-next/worker.js",
+  "main": "worker.ts",
   "compatibility_date": "2026-11-19",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "workers_dev": true,
   "assets": {
     "directory": ".open-next/assets",
@@ -13,6 +13,13 @@
   "observability": {
     "enabled": true,
   },
+  // Connections from AI apps (OAuth clients, grants and tokens) for /mcp. See worker.ts.
+  "kv_namespaces": [
+    {
+      "binding": "OAUTH_KV",
+      "id": "1cc6dd8f5eff49bf8cf613bc29c92e87",
+    },
+  ],
   "d1_databases": [
     {
       "binding": "DB",
