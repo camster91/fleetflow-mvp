@@ -1,5 +1,5 @@
 /** Where Stopline is live today. Used when NEXTAUTH_URL (or APP_URL) is not set, e.g. during the build. */
-export const LIVE_SITE_URL = 'https://fleetvera.camster915391.workers.dev'
+export const LIVE_SITE_URL = 'https://stopline.app'
 
 /**
  * The app's public address, without a trailing slash, for links that must be absolute (share images,

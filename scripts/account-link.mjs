@@ -33,5 +33,5 @@ if (JSON.parse(output).at(-1).results[0].made !== 1) {
     email ? 'No account uses that email' : 'An account already exists. Add its email to reset the password.'
   )
 }
-const origin = local ? 'http://localhost:8787' : 'https://fleetvera.camster915391.workers.dev'
+const origin = local ? 'http://localhost:8787' : 'https://stopline.app'
 console.log(`${origin}/set-password#${token}`)
