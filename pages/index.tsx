@@ -1,6 +1,6 @@
 import Head from 'next/head'
 import Link from 'next/link'
-import { ClipboardList, Gauge, PackageCheck, Smartphone, Truck } from 'lucide-react'
+import { Bot, ClipboardList, Gauge, PackageCheck, Smartphone, Truck } from 'lucide-react'
 import { Footer } from '../components/marketing/Footer'
 import { Navbar } from '../components/marketing/Navbar'
 
@@ -45,6 +45,11 @@ const features = [
     title: 'Vehicles and maintenance',
     description: 'Keep track of your vans and when they are due for service.',
     icon: Truck,
+  },
+  {
+    title: 'Works with your AI app',
+    description: 'Connect Claude or ChatGPT and ask it to add stops, assign drivers or check what is running late.',
+    icon: Bot,
   },
 ]
 
