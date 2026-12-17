@@ -68,10 +68,11 @@ describe('MCP tools', () => {
         else if (entry.name.endsWith('.ts')) all.push(full)
       })
     walk(API_DIR)
-    // Person-only on purpose: signing in, passwords, two-step sign-in, accepting invites, AI approval itself.
+    // Person-only on purpose: signing in, passwords, two-step sign-in, accepting invites, AI approval itself,
+    // and billing (paying, Stripe keys, and Stripe's own webhook).
     // team/members is an older copy of /api/team that the app no longer calls.
     const personOnly =
-      /\/api\/(auth\/(?!me|security-settings)|oauth\/|team\/(accept-invite|invite-details|members)|health)/
+      /\/api\/(auth\/(?!me|security-settings)|oauth\/|team\/(accept-invite|invite-details|members)|health|billing\/)/
     const missing = all.filter((file) => !covered.has(file) && !personOnly.test(file.replace(/\\/g, '/')))
     expect(missing.map((f) => path.relative(API_DIR, f))).toEqual([])
   })

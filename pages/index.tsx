@@ -1,3 +1,4 @@
+import type { GetServerSideProps } from 'next'
 import Head from 'next/head'
 import Link from 'next/link'
 import { Bot, ClipboardList, Gauge, PackageCheck, Smartphone, Truck } from 'lucide-react'
@@ -53,7 +54,19 @@ const features = [
   },
 ]
 
-export default function HomePage() {
+interface HomeProps {
+  /** The monthly price the platform owner saved, e.g. "$29 USD/month"; null until billing is set up. */
+  price?: string | null
+}
+
+export const getServerSideProps: GetServerSideProps<HomeProps> = async () => {
+  // Loaded here so the page itself stays free of server code.
+  const { publicPriceLabel } = await import('../lib/billing')
+  return { props: { price: await publicPriceLabel() } }
+}
+
+export default function HomePage({ price = null }: HomeProps) {
+  const plan = price ? `Free for 14 days, then ${price}.` : 'Free 14-day trial.'
   return (
     <>
       <Head>
@@ -94,6 +107,7 @@ export default function HomePage() {
                   Sign in
                 </Link>
               </div>
+              <p className="relative mt-4 text-sm text-slate-600">{plan}</p>
             </div>
           </section>
 
@@ -139,7 +153,7 @@ export default function HomePage() {
           <section className="bg-emerald-950 px-4 py-20 text-center text-white sm:px-6">
             <h2 className="text-3xl font-bold">Ready to plan your first delivery?</h2>
             <p className="mx-auto mt-4 max-w-xl text-slate-300">
-              Sign-up asks for four things and takes you straight in.
+              Sign-up asks for four things and takes you straight in. {plan}
             </p>
             <Link
               href="/auth/signup"

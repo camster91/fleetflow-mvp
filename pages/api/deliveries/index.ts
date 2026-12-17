@@ -9,6 +9,7 @@ import { canAssignDrivers, canManageDeliveries, canViewDeliveries } from '../../
 import { resolveDriverAssignment } from '../../../lib/driverAssignment'
 import { assignedResourceWhere, driverDeliveryDto, isDriverRole } from '../../../lib/driverScope'
 import { beginIdempotentRequest } from '../../../lib/idempotency'
+import { newWorkBlockedReason } from '../../../lib/billing'
 import {
   DELIVERY_LIST_SPEC,
   DELIVERY_STATUSES,
@@ -70,6 +71,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   if (req.method === 'POST') {
     if (!canManageDeliveries(tenant.role)) return res.status(403).json({ error: 'Forbidden' })
+    // After the free trial, without a subscription, new deliveries wait; existing ones keep working.
+    const blocked = await newWorkBlockedReason(tenant.ownerId, tenant.role === 'OWNER')
+    if (blocked) return res.status(402).json({ error: blocked, code: 'SUBSCRIPTION_REQUIRED' })
     const idempotency = await beginIdempotentRequest(req, res, { tenant, userId, route: 'POST /api/deliveries' })
     if (!idempotency.proceed) return
     const parsed = deliveryCreateSchema.safeParse(req.body ?? {})

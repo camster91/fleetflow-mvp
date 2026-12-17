@@ -1,0 +1,360 @@
+/**
+ * One paid plan with a 14-day free trial.
+ *
+ * - The platform owner (the account with User.role 'admin', made by `npm run account-link`) saves the
+ *   Stripe secret key, the webhook signing secret and the monthly price on /settings/stripe. They are
+ *   stored encrypted in PlatformSetting, not in Cloudflare secrets.
+ * - Billing is on only when the key, the webhook secret and a price are all saved. Until then nothing
+ *   is blocked and nothing is shown.
+ * - Each business is billed through its owner (the team owner, or the person in a personal workspace):
+ *   one Subscription row per owner. A new business gets 14 days from sign-up; a business that existed
+ *   before billing was turned on gets 14 days from the first time billing looks at it.
+ * - After the trial, without a live subscription, creating new deliveries is refused. Reading data and
+ *   drivers working their current stops keep working.
+ */
+import crypto from 'crypto'
+import type { Subscription } from '@prisma/client'
+import { prisma } from './prisma'
+import { decryptSecret, encryptSecret } from './cryptoSecrets'
+import { stripeRequest, StripeError } from './stripe'
+import { PlanType, SubscriptionStatus } from '../types'
+
+export const TRIAL_DAYS = 14
+const DAY_MS = 86_400_000
+const BILLING_SETTING_KEY = 'billing'
+
+export interface BillingSettings {
+  stripeSecretKey?: string
+  webhookSecret?: string
+  /** Monthly price in the currency's smallest unit (cents). */
+  monthlyPriceCents?: number | null
+  /** Lower-case ISO currency code, e.g. usd or cad. */
+  currency?: string
+  /** The Stripe price made from the amount above, used by Checkout. */
+  stripePriceId?: string | null
+  stripeProductId?: string | null
+  /** Which secret key made the price and product, so a new key (or test to live) gets its own. */
+  priceForKey?: string | null
+}
+
+export type BillingState = 'off' | 'free' | 'trial' | 'active' | 'past_due' | 'ended'
+
+export interface BillingStatus {
+  state: BillingState
+  price: string | null
+  trialEndsAt: string | null
+  trialDaysLeft: number | null
+  currentPeriodEnd: string | null
+  cancelAtPeriodEnd: boolean
+  hasStripeCustomer: boolean
+}
+
+// ─── Platform owner's settings ───────────────────────────────────────────────
+
+export async function loadBillingSettings(): Promise<BillingSettings> {
+  const row = await prisma.platformSetting.findUnique({ where: { key: BILLING_SETTING_KEY } })
+  if (!row) return {}
+  try {
+    return JSON.parse(decryptSecret(row.envelope)) as BillingSettings
+  } catch {
+    console.error('Saved billing settings could not be read; billing stays off')
+    return {}
+  }
+}
+
+export async function saveBillingSettings(settings: BillingSettings, updatedById: string): Promise<void> {
+  const envelope = encryptSecret(JSON.stringify(settings))
+  await prisma.platformSetting.upsert({
+    where: { key: BILLING_SETTING_KEY },
+    create: { key: BILLING_SETTING_KEY, envelope, updatedById },
+    update: { envelope, updatedById },
+  })
+}
+
+export async function clearBillingSettings(): Promise<void> {
+  await prisma.platformSetting.deleteMany({ where: { key: BILLING_SETTING_KEY } })
+}
+
+export function billingIsOn(settings: BillingSettings): boolean {
+  return Boolean(settings.stripeSecretKey && settings.webhookSecret && settings.stripePriceId)
+}
+
+/** "$29 USD/month" */
+export function formatMonthlyPrice(cents: number, currency: string): string {
+  const code = currency.toUpperCase()
+  const amount = new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: code,
+    currencyDisplay: 'narrowSymbol',
+    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(cents / 100)
+  return `${amount} ${code}/month`
+}
+
+export function priceLabel(settings: BillingSettings): string | null {
+  if (!billingIsOn(settings) || !settings.monthlyPriceCents || !settings.currency) return null
+  return formatMonthlyPrice(settings.monthlyPriceCents, settings.currency)
+}
+
+/** The price for the home page, or null when billing is off. Never throws. */
+export async function publicPriceLabel(): Promise<string | null> {
+  try {
+    return priceLabel(await loadBillingSettings())
+  } catch {
+    return null
+  }
+}
+
+/** Short fingerprint of a secret key; never the key itself. */
+export function keyFingerprint(secretKey: string): string {
+  return crypto.createHash('sha256').update(secretKey).digest('hex').slice(0, 16)
+}
+
+/**
+ * Make the Stripe product and monthly price for the saved amount when there is none yet, or when the
+ * amount, currency or secret key changed. Existing subscribers stay on the price they signed up at.
+ */
+export async function withStripePrice(next: BillingSettings, previous: BillingSettings): Promise<BillingSettings> {
+  if (!next.stripeSecretKey || !next.monthlyPriceCents || !next.currency) {
+    return { ...next, stripePriceId: null }
+  }
+  const fingerprint = keyFingerprint(next.stripeSecretKey)
+  const sameKey = previous.priceForKey === fingerprint
+  if (
+    sameKey &&
+    previous.stripePriceId &&
+    previous.monthlyPriceCents === next.monthlyPriceCents &&
+    previous.currency === next.currency
+  ) {
+    return { ...next, stripePriceId: previous.stripePriceId, stripeProductId: previous.stripeProductId }
+  }
+  const productId =
+    sameKey && previous.stripeProductId
+      ? previous.stripeProductId
+      : (await stripeRequest<{ id: string }>(next.stripeSecretKey, 'POST', '/products', { name: 'Stopline' })).id
+  const price = await stripeRequest<{ id: string }>(next.stripeSecretKey, 'POST', '/prices', {
+    product: productId,
+    unit_amount: next.monthlyPriceCents,
+    currency: next.currency,
+    'recurring[interval]': 'month',
+    nickname: 'Stopline monthly',
+  })
+  return { ...next, stripeProductId: productId, stripePriceId: price.id, priceForKey: fingerprint }
+}
+
+/** The platform owner is the account made by `npm run account-link` (User.role 'admin'). */
+export async function isPlatformOwner(userId: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } })
+  return user?.role === 'admin'
+}
+
+// ─── A business's subscription ───────────────────────────────────────────────
+
+export function newTrial(ownerId: string, now = new Date()) {
+  return {
+    userId: ownerId,
+    plan: PlanType.UNLIMITED,
+    status: SubscriptionStatus.TRIAL,
+    trialEndsAt: new Date(now.getTime() + TRIAL_DAYS * DAY_MS),
+  }
+}
+
+/** The owner's subscription row, starting the 14-day trial if they have none yet. */
+export async function getOrStartSubscription(ownerId: string, now = new Date()): Promise<Subscription> {
+  const existing = await prisma.subscription.findUnique({ where: { userId: ownerId } })
+  if (existing) return existing
+  try {
+    return await prisma.subscription.create({ data: newTrial(ownerId, now) })
+  } catch (error) {
+    // Two requests starting the same trial: the unique userId keeps one row; use it.
+    if ((error as { code?: string }).code === 'P2002') {
+      const row = await prisma.subscription.findUnique({ where: { userId: ownerId } })
+      if (row) return row
+    }
+    throw error
+  }
+}
+
+export function accessFor(
+  subscription: Pick<Subscription, 'status' | 'trialEndsAt'>,
+  now = new Date()
+): { state: Exclude<BillingState, 'off' | 'free'>; trialDaysLeft: number | null } {
+  if (subscription.status === SubscriptionStatus.ACTIVE) return { state: 'active', trialDaysLeft: null }
+  // Stripe keeps retrying a failed payment; keep the business running while it does.
+  if (subscription.status === SubscriptionStatus.PAST_DUE) return { state: 'past_due', trialDaysLeft: null }
+  const trialEndsAt = subscription.trialEndsAt ? new Date(subscription.trialEndsAt) : null
+  if (trialEndsAt && trialEndsAt.getTime() > now.getTime()) {
+    return { state: 'trial', trialDaysLeft: Math.ceil((trialEndsAt.getTime() - now.getTime()) / DAY_MS) }
+  }
+  return { state: 'ended', trialDaysLeft: 0 }
+}
+
+const OFF: BillingStatus = {
+  state: 'off',
+  price: null,
+  trialEndsAt: null,
+  trialDaysLeft: null,
+  currentPeriodEnd: null,
+  cancelAtPeriodEnd: false,
+  hasStripeCustomer: false,
+}
+
+export async function getBillingStatus(ownerId: string, now = new Date()): Promise<BillingStatus> {
+  const settings = await loadBillingSettings()
+  if (!billingIsOn(settings)) return OFF
+  const price = priceLabel(settings)
+  // The platform owner's own business is never billed.
+  if (await isPlatformOwner(ownerId)) return { ...OFF, state: 'free', price }
+  const subscription = await getOrStartSubscription(ownerId, now)
+  const { state, trialDaysLeft } = accessFor(subscription, now)
+  return {
+    state,
+    price,
+    trialEndsAt: subscription.trialEndsAt ? new Date(subscription.trialEndsAt).toISOString() : null,
+    trialDaysLeft,
+    currentPeriodEnd: subscription.currentPeriodEnd ? new Date(subscription.currentPeriodEnd).toISOString() : null,
+    cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+    hasStripeCustomer: Boolean(subscription.stripeCustomerId),
+  }
+}
+
+/**
+ * Why this business can't create new work right now, or null when it can. A billing problem on our
+ * side never stops a business: any error lets the request through.
+ */
+export async function newWorkBlockedReason(ownerId: string, isOwner: boolean): Promise<string | null> {
+  try {
+    const { state } = await getBillingStatus(ownerId)
+    if (state !== 'ended') return null
+    return isOwner
+      ? 'Your free trial has ended. Subscribe in Settings > Billing to add new deliveries.'
+      : 'The free trial has ended. Ask the business owner to subscribe to add new deliveries.'
+  } catch {
+    console.error('Billing check failed; letting the request through')
+    return null
+  }
+}
+
+// ─── Stripe webhook ───────────────────────────────────────────────────────────
+
+interface StripeSubscription {
+  id: string
+  status: string
+  customer: string | { id: string }
+  cancel_at_period_end?: boolean
+  current_period_start?: number
+  current_period_end?: number
+  metadata?: Record<string, string>
+  items?: { data?: { price?: { id?: string }; current_period_start?: number; current_period_end?: number }[] }
+}
+
+export interface StripeEvent {
+  id: string
+  type: string
+  created?: number
+  data?: { object?: Record<string, unknown> }
+}
+
+const STRIPE_STATUS: Record<string, SubscriptionStatus> = {
+  active: SubscriptionStatus.ACTIVE,
+  trialing: SubscriptionStatus.ACTIVE,
+  past_due: SubscriptionStatus.PAST_DUE,
+  unpaid: SubscriptionStatus.UNPAID,
+  incomplete: SubscriptionStatus.UNPAID,
+  paused: SubscriptionStatus.UNPAID,
+  canceled: SubscriptionStatus.CANCELLED,
+  incomplete_expired: SubscriptionStatus.CANCELLED,
+}
+
+const toDate = (seconds: number | undefined) => (typeof seconds === 'number' ? new Date(seconds * 1000) : null)
+const idOf = (value: unknown): string | null =>
+  typeof value === 'string' ? value : value && typeof value === 'object' && 'id' in value ? String(value.id) : null
+
+/** Save what Stripe says about a business's subscription onto its owner's row. */
+export async function applyStripeSubscription(
+  ownerId: string | null | undefined,
+  subscription: StripeSubscription,
+  event: Pick<StripeEvent, 'id' | 'created'>,
+  now = new Date()
+): Promise<void> {
+  if (!ownerId) {
+    console.warn('Stripe subscription with no Stopline business; ignored')
+    return
+  }
+  const owner = await prisma.user.findUnique({ where: { id: ownerId }, select: { id: true } })
+  if (!owner) return
+  const existing = await prisma.subscription.findUnique({ where: { userId: ownerId } })
+  const status = STRIPE_STATUS[subscription.status] ?? SubscriptionStatus.UNPAID
+  const live = status === SubscriptionStatus.ACTIVE || status === SubscriptionStatus.PAST_DUE
+  // An older subscription ending (say, after the owner subscribed again) does not undo the current one.
+  if (existing?.stripeSubscriptionId && existing.stripeSubscriptionId !== subscription.id && !live) return
+
+  const item = subscription.items?.data?.[0]
+  const fields = {
+    stripeCustomerId: idOf(subscription.customer),
+    stripeSubscriptionId: subscription.id,
+    stripePriceId: item?.price?.id ?? null,
+    status,
+    // Newer Stripe API versions keep the billing period on the subscription item.
+    currentPeriodStart: toDate(subscription.current_period_start ?? item?.current_period_start),
+    currentPeriodEnd: toDate(subscription.current_period_end ?? item?.current_period_end),
+    cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end),
+    pastDueSince: status === SubscriptionStatus.PAST_DUE ? (existing?.pastDueSince ?? now) : null,
+    stripeLastEventId: event.id,
+    stripeLastEventCreated: typeof event.created === 'number' ? event.created : null,
+  }
+  await prisma.subscription.upsert({
+    where: { userId: ownerId },
+    create: { userId: ownerId, plan: PlanType.UNLIMITED, ...fields },
+    update: fields,
+  })
+}
+
+/** Read the subscription fresh from Stripe, so events arriving out of order still leave the latest state. */
+async function fetchSubscription(
+  secretKey: string,
+  id: string,
+  fallback?: StripeSubscription
+): Promise<StripeSubscription> {
+  try {
+    return await stripeRequest<StripeSubscription>(secretKey, 'GET', `/subscriptions/${encodeURIComponent(id)}`)
+  } catch (error) {
+    if (fallback && error instanceof StripeError && error.status === 404) return fallback
+    throw error
+  }
+}
+
+async function ownerForSubscription(subscription: StripeSubscription): Promise<string | null> {
+  if (subscription.metadata?.ownerId) return subscription.metadata.ownerId
+  const customerId = idOf(subscription.customer)
+  const row = await prisma.subscription.findFirst({
+    where: {
+      OR: [{ stripeSubscriptionId: subscription.id }, ...(customerId ? [{ stripeCustomerId: customerId }] : [])],
+    },
+    select: { userId: true },
+  })
+  return row?.userId ?? null
+}
+
+export async function handleStripeEvent(event: StripeEvent, secretKey: string): Promise<void> {
+  const object = event.data?.object ?? {}
+  if (event.type === 'checkout.session.completed') {
+    const subscriptionId = idOf(object.subscription)
+    if (object.mode !== 'subscription' || !subscriptionId) return
+    const subscription = await fetchSubscription(secretKey, subscriptionId)
+    const metadata = object.metadata as Record<string, string> | undefined
+    const ownerId =
+      (typeof object.client_reference_id === 'string' && object.client_reference_id) ||
+      metadata?.ownerId ||
+      subscription.metadata?.ownerId
+    await applyStripeSubscription(ownerId, subscription, event)
+    return
+  }
+  if (event.type.startsWith('customer.subscription.')) {
+    const sent = object as unknown as StripeSubscription
+    if (!sent.id) return
+    const subscription = await fetchSubscription(secretKey, sent.id, sent)
+    await applyStripeSubscription(await ownerForSubscription(subscription), subscription, event)
+  }
+}

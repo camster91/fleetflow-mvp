@@ -62,3 +62,23 @@ describe('session token claims', () => {
     expect(response.headers.get('location')).toContain('/auth/login')
   })
 })
+
+describe('Stripe webhook', () => {
+  const post = (pathname: string) =>
+    new NextRequest(`https://fleet.example${pathname}`, {
+      method: 'POST',
+      headers: { origin: 'https://stripe.example' },
+    })
+
+  it('lets Stripe post to the webhook, which checks its own signature', async () => {
+    const response = await proxy(post('/api/billing/webhook'))
+    expect(response.headers.get('x-middleware-next')).toBe('1')
+  })
+
+  it('still refuses cross-site posts to every other API route', async () => {
+    for (const pathname of ['/api/billing/checkout', '/api/billing/webhook/extra', '/api/deliveries']) {
+      const response = await proxy(post(pathname))
+      expect(response.status).toBe(403)
+    }
+  })
+})
