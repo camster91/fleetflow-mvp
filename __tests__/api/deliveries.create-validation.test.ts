@@ -5,6 +5,7 @@ jest.mock('@/lib/apiAuth', () => ({
   requireTenantContext: jest.fn(),
   assertSameOrigin: jest.fn(() => true),
 }))
+jest.mock('@/lib/billing', () => ({ newWorkBlockedReason: jest.fn(async () => null) }))
 jest.mock('@/lib/prisma', () => ({
   prisma: {
     user: { findFirst: jest.fn() },
@@ -16,6 +17,7 @@ jest.mock('@/lib/prisma', () => ({
 import handler from '@/pages/api/deliveries/index'
 import { requireTenantContext } from '@/lib/apiAuth'
 import { prisma } from '@/lib/prisma'
+import { newWorkBlockedReason } from '@/lib/billing'
 import { deliveryCreateSchema, deliveryUpdateSchema, DELIVERY_STATUSES } from '@/lib/deliveryTransitions'
 
 const tenant = { ownerId: 'owner-1', teamId: null, role: 'OWNER', resourceWhere: { ownerId: 'owner-1', teamId: null } }
@@ -99,6 +101,16 @@ describe('POST /api/deliveries validation', () => {
   it('names the offending fields', async () => {
     const res = await post({ ...formPayload, status: 'bogus', teamId: 't-other' })
     expect((res._getJSONData() as { fields: string[] }).fields).toEqual(expect.arrayContaining(['status', 'teamId']))
+  })
+
+  it('refuses new deliveries after the free trial, without writing', async () => {
+    const reason = 'Your free trial has ended. Subscribe in Settings > Billing to add new deliveries.'
+    ;(newWorkBlockedReason as jest.Mock).mockResolvedValueOnce(reason)
+    const res = await post(formPayload)
+    expect(res._getStatusCode()).toBe(402)
+    expect(res._getJSONData()).toEqual({ error: reason, code: 'SUBSCRIPTION_REQUIRED' })
+    expect(newWorkBlockedReason).toHaveBeenCalledWith('owner-1', true)
+    expect(prisma.$transaction).not.toHaveBeenCalled()
   })
 
   it('never lets a client set the stored driver name directly', async () => {

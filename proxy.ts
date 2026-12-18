@@ -30,6 +30,9 @@ const PROTECTED_PREFIXES = [
 
 const PUBLIC_API_PREFIXES = ['/api/auth']
 
+// Called by other services with no browser origin; the route checks the request's signature instead.
+const SIGNED_WEBHOOKS = new Set(['/api/billing/webhook'])
+
 async function getTokenPayload(req: NextRequest) {
   const token = req.cookies.get('token')?.value
   if (!token) return null
@@ -58,7 +61,13 @@ export async function proxy(req: NextRequest) {
   const method = req.method.toUpperCase()
 
   // CSRF: block cross-origin mutating API calls that rely on cookie auth
-  if (pathname.startsWith('/api/') && method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+  if (
+    pathname.startsWith('/api/') &&
+    !SIGNED_WEBHOOKS.has(pathname) &&
+    method !== 'GET' &&
+    method !== 'HEAD' &&
+    method !== 'OPTIONS'
+  ) {
     const origin = req.headers.get('origin')
     const referer = req.headers.get('referer')
     const host = req.headers.get('host')

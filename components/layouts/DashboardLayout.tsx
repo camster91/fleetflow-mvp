@@ -19,8 +19,11 @@ import {
   Building,
   ShieldCheck,
   Bot,
+  CreditCard,
+  KeyRound,
 } from 'lucide-react'
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher'
+import { BillingBanner } from '@/components/BillingBanner'
 import { useWorkspaceRole } from '@/hooks/useWorkspaceRole'
 import { resolveDashboardRole } from '@/lib/dashboardRoles'
 
@@ -264,6 +267,24 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                   <Bot className="h-4 w-4" />
                   <span>Connect AI</span>
                 </Link>
+                {workspaceRole === 'OWNER' && (
+                  <Link
+                    href="/settings/billing"
+                    className="flex items-center space-x-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                  >
+                    <CreditCard className="h-4 w-4" />
+                    <span>Billing</span>
+                  </Link>
+                )}
+                {session?.user?.role === 'admin' && (
+                  <Link
+                    href="/settings/stripe"
+                    className="flex items-center space-x-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                  >
+                    <KeyRound className="h-4 w-4" />
+                    <span>Stripe</span>
+                  </Link>
+                )}
                 <button
                   onClick={() => signOut({ callbackUrl: '/auth/login' })}
                   className="w-full flex items-center space-x-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50"
@@ -336,7 +357,10 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
         {/* Page content — pb-20 on mobile so content clears the bottom tab bar */}
         <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 pb-20 lg:pb-6">
-          <div className="animate-fade-in">{children}</div>
+          <div className="animate-fade-in">
+            <BillingBanner role={workspaceRole} />
+            {children}
+          </div>
         </main>
       </div>
     </div>

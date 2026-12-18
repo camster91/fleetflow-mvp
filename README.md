@@ -36,6 +36,15 @@ To deploy on every push to `main`, connect this repository to the `fleetvera` Wo
 
 For the local database, add `-- --local`.
 
+## Billing
+
+One paid plan. Every new business gets a 14-day free trial; after that, without a subscription, it can't add new deliveries (everything else keeps working, including drivers' current stops).
+
+- Signed in as the first administrator, open **Stripe** in the account menu (`/settings/stripe`). Save the Stripe secret key, the monthly price, and the webhook signing secret. These live in the app, encrypted, not in Cloudflare.
+- In Stripe, add a webhook to `https://stopline.app/api/billing/webhook` for `checkout.session.completed` and `customer.subscription.created`, `.updated` and `.deleted`, and save the customer portal settings.
+- Billing stays off, and nothing is blocked, until the key, the webhook secret and a price are all saved.
+- Business owners see their plan under **Billing** in the account menu, with Subscribe (Stripe Checkout) and Manage billing (Stripe's customer portal).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

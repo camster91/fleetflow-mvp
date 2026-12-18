@@ -1,6 +1,6 @@
 import { createMocks } from 'node-mocks-http'
 
-const mockTx = { team: { create: jest.fn() }, auditLog: { create: jest.fn() } }
+const mockTx = { team: { create: jest.fn() }, auditLog: { create: jest.fn() }, subscription: { create: jest.fn() } }
 jest.mock('@/lib/prisma', () => ({
   prisma: {
     user: { findUnique: jest.fn(), create: jest.fn() },
@@ -50,6 +50,12 @@ describe('POST /api/auth/signup', () => {
       data: { name: 'Northside', ownerId: 'u1' },
       select: { id: true },
     })
+    // The 14-day free trial starts at sign-up.
+    const trial = mockTx.subscription.create.mock.calls[0][0].data
+    expect(trial).toMatchObject({ userId: 'u1', status: 'TRIAL' })
+    const days = (trial.trialEndsAt.getTime() - Date.now()) / 86_400_000
+    expect(days).toBeGreaterThan(13.9)
+    expect(days).toBeLessThanOrEqual(14)
     expect(String(res.getHeader('Set-Cookie'))).toMatch(/token=.*HttpOnly/)
   })
 

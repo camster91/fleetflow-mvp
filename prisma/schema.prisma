@@ -73,7 +73,8 @@ model User {
 
   // API Keys
 
-  // Subscription
+  // Subscription: the billing record for the business this person owns (lib/billing.ts)
+  subscription Subscription?
 
   // User data (vehicles, deliveries, etc.)
   
@@ -143,6 +144,52 @@ model TeamMember {
   @@index([teamId])
   @@index([userId])
   @@index([inviteeEmail])
+}
+
+// Billing for one business, keyed by the business owner (the team owner, or the person in a personal
+// workspace). The table has existed since the first D1 migration; 0003_billing.sql makes sure of it.
+model Subscription {
+  id                     String    @id @default(cuid())
+  userId                 String    @unique
+  user                   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stripeCustomerId       String?   @unique
+  stripeSubscriptionId   String?   @unique
+  stripePriceId          String?
+  plan                   String    @default("PER_USER") // PlanType in types/index.ts
+  status                 String    @default("TRIAL") // SubscriptionStatus in types/index.ts
+  trialEndsAt            DateTime?
+  currentPeriodStart     DateTime?
+  currentPeriodEnd       DateTime?
+  cancelAtPeriodEnd      Boolean   @default(false)
+  pastDueSince           DateTime?
+  stripeLastEventId      String?
+  stripeLastEventCreated Int?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([stripeCustomerId])
+  @@index([stripeSubscriptionId])
+  @@index([status])
+}
+
+// Stripe webhook events already handled, so a redelivered event is applied once.
+model StripeWebhookEvent {
+  id          String   @id // Stripe event id (evt_...)
+  type        String
+  processedAt DateTime @default(now())
+
+  @@index([processedAt])
+}
+
+// Settings the platform owner saves in the app (not Cloudflare secrets). `envelope` holds the value
+// encrypted with lib/cryptoSecrets.ts.
+model PlatformSetting {
+  key         String   @id
+  envelope    String
+  updatedById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
 
 // Stored create responses for Idempotency-Key replay (lib/idempotency.ts).

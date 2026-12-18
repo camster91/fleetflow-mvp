@@ -7,6 +7,7 @@ import { assertSameOrigin } from '../../../lib/apiAuth'
 import { establishSessionCookies } from '../../../lib/authCookies'
 import { getClientIP, rateLimitMiddleware } from '../../../lib/rateLimit'
 import { hashPassword, passwordSchema, PASSWORD_MIN_LENGTH } from '../../../lib/passwords'
+import { newTrial } from '../../../lib/billing'
 
 const schema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -89,6 +90,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           description: `Signed up and created team workspace ${company}`,
         },
       })
+      // The 14-day free trial starts now. If this write is missed, it starts the first time billing looks.
+      await db.subscription.create({ data: newTrial(ownerId) })
     })
   } catch {
     console.error('Sign-up team creation failed')
