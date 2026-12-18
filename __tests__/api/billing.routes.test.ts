@@ -84,7 +84,8 @@ describe('/api/billing/stripe-settings', () => {
     db.user.findUnique.mockResolvedValue({ role: 'admin' })
     const res = await call(stripeSettings, 'PUT', body)
     expect(res._getStatusCode()).toBe(400)
-    expect(res._getJSONData().field).toBe(field)
+    const data = res._getJSONData() as { field?: string }
+    expect(data.field).toBe(field)
     expect(db.platformSetting.upsert).not.toHaveBeenCalled()
   })
 
