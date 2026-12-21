@@ -22,9 +22,9 @@
     "account-link": "node scripts/account-link.mjs"
   },
   "dependencies": {
-    "@cloudflare/workers-oauth-provider": "^1.4.2",
-    "@modelcontextprotocol/sdk": "^1.32.2",
-    "@opennextjs/cloudflare": "^1.21.0",
+    "@cloudflare/workers-oauth-provider": "^1.5.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@opennextjs/cloudflare": "^1.21.2",
     "@prisma/adapter-d1": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@tailwindcss/postcss": "^4.3.5",
