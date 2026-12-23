@@ -25,3 +25,8 @@ test('asks for the authenticator code when two-factor is on', async () => {
   expect(await screen.findByLabelText(/Authenticator or backup code/)).toBeInTheDocument()
   expect(screen.queryByLabelText(/Password/)).not.toBeInTheDocument()
 })
+
+test('tells an owner who forgot the password how to get back in', () => {
+  render(<LoginPage />)
+  expect(screen.getByRole('link', { name: 'support@ashbi.ca' })).toHaveAttribute('href', 'mailto:support@ashbi.ca')
+})
