@@ -42,6 +42,7 @@ export default function TermsPage() {
         <p>
           When a plan has a price, you see it before you subscribe. Plans renew every month through Stripe until you
           cancel. You can cancel any time under Billing, and you keep access until the end of the month you paid for.
+          There are no refunds for a month you have already paid for.
         </p>
       </LegalSection>
 
