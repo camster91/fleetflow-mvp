@@ -16,10 +16,9 @@ function readRawBody(req: NextApiRequest): Promise<string> {
 }
 
 /**
- * Stripe calls this when a subscription starts, changes or ends. Add it in Stripe (Developers >
- * Webhooks) with the events checkout.session.completed and customer.subscription.created, .updated
- * and .deleted, and save its signing secret on Settings > Stripe. No cookie or origin: the signature
- * is the check.
+ * Stripe calls this when a subscription starts, changes or ends. Saving a key on Settings > Stripe
+ * makes the webhook (withStripeConnection in lib/billing.ts). No cookie or origin: the signature is
+ * the check.
  */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {

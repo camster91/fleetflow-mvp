@@ -21,6 +21,7 @@ import {
   Bot,
   CreditCard,
   KeyRound,
+  Store,
 } from 'lucide-react'
 import { WorkspaceSwitcher } from '@/components/WorkspaceSwitcher'
 import { BillingBanner } from '@/components/BillingBanner'
@@ -283,6 +284,15 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                   >
                     <KeyRound className="h-4 w-4" />
                     <span>Stripe</span>
+                  </Link>
+                )}
+                {session?.user?.role === 'admin' && (
+                  <Link
+                    href="/settings/app-directories"
+                    className="flex items-center space-x-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                  >
+                    <Store className="h-4 w-4" />
+                    <span>App directories</span>
                   </Link>
                 )}
                 <button

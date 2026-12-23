@@ -1,12 +1,17 @@
 import { createMocks } from 'node-mocks-http'
 
 jest.mock('@/lib/prisma', () => ({ prisma: { user: { findUnique: jest.fn(), updateMany: jest.fn() } } }))
+jest.mock('@/lib/reviewAccount', () => ({
+  isReviewEmail: (email: string) => email.endsWith('@review.invalid'),
+  reviewAccountExpiry: jest.fn(),
+}))
 jest.mock('@/lib/rateLimit', () => ({ getClientIP: () => '1.1.1.1', rateLimitMiddleware: jest.fn(async () => true) }))
 
 import handler from '@/pages/api/auth/login'
 import { prisma } from '@/lib/prisma'
 import { hashPassword } from '@/lib/passwords'
 import { rateLimitMiddleware } from '@/lib/rateLimit'
+import { reviewAccountExpiry } from '@/lib/reviewAccount'
 
 const findUnique = prisma.user.findUnique as jest.Mock
 const updateMany = prisma.user.updateMany as jest.Mock
@@ -49,6 +54,15 @@ describe('POST /api/auth/login', () => {
     expect(res._getStatusCode()).toBe(200)
     expect(findUnique).toHaveBeenCalledWith({ where: { email: 'a@example.test' } })
     expect(String(res.getHeader('Set-Cookie'))).toMatch(/token=.*HttpOnly/)
+  })
+
+  it('stops the reviewers’ sample account once it has expired', async () => {
+    findUnique.mockResolvedValue(user({ email: 'reviewer@review.invalid' }))
+    const signIn = () => call({ email: 'reviewer@review.invalid', password: PASSWORD })
+    ;(reviewAccountExpiry as jest.Mock).mockResolvedValueOnce(new Date(Date.now() + 1000))
+    expect((await signIn())._getStatusCode()).toBe(200)
+    ;(reviewAccountExpiry as jest.Mock).mockResolvedValueOnce(null)
+    expect((await signIn())._getStatusCode()).toBe(401)
   })
 
   it('counts a wrong password and gives no cookie', async () => {

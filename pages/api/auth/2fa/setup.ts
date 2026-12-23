@@ -4,6 +4,7 @@ import { prisma } from '../../../../lib/prisma'
 import { encryptSecret } from '../../../../lib/cryptoSecrets'
 import { generateBackupCodes } from '../../../../lib/tokens'
 import { assertSameOrigin } from '../../../../lib/apiAuth'
+import { isReviewEmail } from '../../../../lib/reviewAccount'
 import speakeasy from 'speakeasy'
 import QRCode from 'qrcode'
 import bcrypt from 'bcryptjs'
@@ -20,6 +21,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (!session?.user?.id) {
       return res.status(401).json({ error: 'Unauthorized' })
     }
+    // Every reviewer shares this account, so none of them can lock the others out.
+    if (isReviewEmail(session.user.email ?? ''))
+      return res.status(403).json({ error: 'The sample account’s sign-in can’t be changed.' })
 
     const userId = session.user.id
 

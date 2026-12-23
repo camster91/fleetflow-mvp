@@ -35,6 +35,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       {
         customer: subscription.stripeCustomerId,
         return_url: `${siteUrl()}/settings/billing`,
+        configuration: settings.portalConfigurationId,
       }
     )
     if (!portal.url) throw new Error('Stripe returned no portal address')

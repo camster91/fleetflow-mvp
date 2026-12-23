@@ -8,7 +8,9 @@ import {
   isPlatformOwner,
   loadBillingSettings,
   priceLabel,
+  removeOldWebhook,
   saveBillingSettings,
+  withStripeConnection,
   withStripePrice,
   type BillingSettings,
 } from '../../../lib/billing'
@@ -19,7 +21,6 @@ const schema = z
   .object({
     // Blank keeps what is saved, so the form never has to show a secret back.
     stripeSecretKey: z.string().trim().max(255).optional(),
-    webhookSecret: z.string().trim().max(255).optional(),
     // "29" or "29.99"; blank means no price yet (billing stays off).
     monthlyPrice: z.string().trim().max(12).optional(),
     currency: z.string().trim().toLowerCase().max(3).optional(),
@@ -27,7 +28,6 @@ const schema = z
   .strict()
 
 const SECRET_KEY = /^(sk|rk)_(test|live)_[A-Za-z0-9]+$/
-const WEBHOOK_SECRET = /^whsec_\S+$/
 const PRICE = /^\d{1,6}(\.\d{1,2})?$/
 const CURRENCY = /^[a-z]{3}$/
 
@@ -37,16 +37,14 @@ function view(settings: BillingSettings) {
   return {
     secretKeySet: Boolean(key),
     secretKeyHint: key ? `${key.slice(0, 8)}…${key.slice(-4)}` : null,
-    webhookSecretSet: Boolean(settings.webhookSecret),
     monthlyPrice: settings.monthlyPriceCents ? (settings.monthlyPriceCents / 100).toFixed(2) : '',
     currency: settings.currency ?? 'usd',
     price: priceLabel(settings),
     billingOn: billingIsOn(settings),
-    webhookUrl: `${siteUrl()}/api/billing/webhook`,
   }
 }
 
-/** The platform owner's Stripe settings: secret key, webhook signing secret and monthly price. */
+/** The platform owner's Stripe settings: one secret key and the monthly price. Stopline sets up the rest. */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (!['GET', 'PUT', 'DELETE'].includes(req.method || '')) {
     res.setHeader('Allow', 'GET, PUT, DELETE')
@@ -62,7 +60,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (req.method === 'GET') return res.json(view(await loadBillingSettings()))
 
   if (req.method === 'DELETE') {
+    const previous = await loadBillingSettings()
     await clearBillingSettings()
+    await removeOldWebhook(previous)
     return res.json(view({}))
   }
 
@@ -74,8 +74,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       error: 'The secret key starts with sk_live_ or sk_test_ (or rk_ for a restricted key).',
       field: 'stripeSecretKey',
     })
-  if (input.webhookSecret && !WEBHOOK_SECRET.test(input.webhookSecret))
-    return res.status(400).json({ error: 'The webhook signing secret starts with whsec_.', field: 'webhookSecret' })
   if (input.monthlyPrice && !PRICE.test(input.monthlyPrice))
     return res
       .status(400)
@@ -91,17 +89,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   let next: BillingSettings = {
     ...previous,
     stripeSecretKey: input.stripeSecretKey || previous.stripeSecretKey,
-    webhookSecret: input.webhookSecret || previous.webhookSecret,
     monthlyPriceCents: cents,
     currency,
   }
   try {
-    // Makes the Stripe product and price, which also checks the key works.
+    // Makes the Stripe product and price, then the webhook and customer portal. This also checks the key.
     next = await withStripePrice(next, previous)
+    next = await withStripeConnection(next, previous, `${siteUrl()}/api/billing/webhook`)
   } catch (error) {
     const message = error instanceof StripeError ? error.message : 'Stripe could not be reached.'
     return res.status(400).json({ error: `Stripe said: ${message}`, field: 'stripeSecretKey' })
   }
   await saveBillingSettings(next, session.user.id)
+  await removeOldWebhook(previous, next.webhookId)
   return res.json(view(next))
 }

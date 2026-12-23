@@ -19,7 +19,7 @@ export function siteUrl(env: Record<string, string | undefined> = process.env): 
 }
 
 /** Public pages worth listing for search engines. Everything else needs a sign-in or a private link. */
-export const PUBLIC_PATHS = ['/', '/auth/signup', '/auth/login']
+export const PUBLIC_PATHS = ['/', '/auth/signup', '/auth/login', '/privacy', '/terms']
 
 /** Signed-in areas and one-time link pages that search engines should skip. */
 const PRIVATE_PATHS = [

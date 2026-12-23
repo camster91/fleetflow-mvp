@@ -14,7 +14,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!assertSameOrigin(req, res)) return
   res.setHeader('Cache-Control', 'private, no-store')
 
-  const { memberId } = req.body ?? {}
+  const { memberId, inviteOnly } = req.body ?? {}
   if (!memberId || typeof memberId !== 'string') return res.status(400).json({ error: 'memberId required' })
 
   const member = await prisma.teamMember.findUnique({
@@ -36,6 +36,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (member.status === 'PENDING') {
     await prisma.teamMember.update({ where: { id: member.id }, data: { invitedAt: new Date() } })
     return res.json({ kind: 'invite', email, path: await createInviteLink(member, TEAM_INVITE_TTL_MS) })
+  }
+  // AI apps can fetch an invite, but a link that resets someone's password is only made on the Team page.
+  if (inviteOnly) {
+    return res.status(400).json({ error: 'They have already joined. Make a password reset link on the Team page.' })
   }
   if (member.status !== 'ACCEPTED' || !member.userId) {
     return res.status(400).json({ error: 'This person is not on the team' })

@@ -6,6 +6,7 @@ import { assertSameOrigin } from '../../../lib/apiAuth'
 import { beginTwoFactorCookies, establishSessionCookies } from '../../../lib/authCookies'
 import { isAccountLocked, notLockedWhere, recordFailedAttempt } from '../../../lib/loginLockout'
 import { verifyPassword } from '../../../lib/passwords'
+import { isReviewEmail, reviewAccountExpiry } from '../../../lib/reviewAccount'
 
 // One response for an unknown email, a wrong password and a locked account, so the endpoint never
 // reveals whether an account exists or is locked.
@@ -37,6 +38,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     await recordFailedAttempt(prisma, user.id)
     return res.status(401).json(INVALID_LOGIN)
   }
+  if (isReviewEmail(normalizedEmail) && !(await reviewAccountExpiry())) return res.status(401).json(INVALID_LOGIN)
 
   // With 2FA, sign-in completes (and the failure counter resets) only in /api/auth/2fa/validate, so a
   // correct password cannot reset the count of wrong 2FA codes.
