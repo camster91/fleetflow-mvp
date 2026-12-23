@@ -1,5 +1,5 @@
 import { createMocks } from 'node-mocks-http'
-import type { NextApiHandler } from 'next'
+import type { NextApiHandler, NextApiRequest } from 'next'
 
 jest.mock('@/lib/apiAuth', () => ({ requireSession: jest.fn(), assertSameOrigin: jest.fn(() => true) }))
 jest.mock('@/lib/rateLimit', () => ({ rateLimitMiddleware: jest.fn(async () => true) }))
@@ -24,6 +24,7 @@ jest.mock('@/lib/prisma', () => {
 import settings from '@/pages/api/settings/app-directories'
 import challenge from '@/pages/api/openai-challenge'
 import { requireSession } from '@/lib/apiAuth'
+import { getUserFromRequest, signToken } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { encryptSecret } from '@/lib/cryptoSecrets'
 import { verifyPassword } from '@/lib/passwords'
@@ -97,6 +98,20 @@ describe('/api/settings/app-directories', () => {
     const day = 86_400_000
     expect(await reviewAccountExpiry(new Date(Date.now() + (REVIEW_DAYS - 1) * day))).not.toBeNull()
     expect(await reviewAccountExpiry(new Date(Date.now() + (REVIEW_DAYS + 1) * day))).toBeNull()
+  })
+
+  it('ends open sessions and AI connections on its last day too', async () => {
+    await call(settings, 'POST')
+    const token = await signToken({ sub: 'r1', email: 'reviewer@review.invalid', name: null, role: 'owner' }, '365d')
+    const signedIn = () => getUserFromRequest({ headers: { cookie: `token=${token}` } } as NextApiRequest)
+    db.user.findUnique.mockResolvedValue({ email: 'reviewer@review.invalid', tokenVersion: 0 })
+    expect((await signedIn())?.user.id).toBe('r1')
+
+    jest.useFakeTimers({ now: Date.now() + (REVIEW_DAYS + 1) * 86_400_000, advanceTimers: true })
+    expect(await signedIn()).toBeNull()
+    db.user.findUnique.mockResolvedValue({ email: 'someone@example.com', tokenVersion: 0 })
+    expect((await signedIn())?.user.id).toBe('r1') // everyone else stays signed in
+    jest.useRealTimers()
   })
 })
 

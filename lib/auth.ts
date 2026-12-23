@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from 'jose'
 import { prisma } from './prisma'
+import { isReviewEmail, reviewAccountExpiry } from './reviewAccount'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { parse } from 'cookie'
 
@@ -118,6 +119,9 @@ export async function getUserFromRequest(req: NextApiRequest): Promise<Session |
     const changedAt = new Date(dbUser.passwordChangedAt).getTime() / 1000
     if (changedAt > payload.iat) return null
   }
+
+  // The app reviewers' sample account ends on its last day, for open sessions and AI connections too.
+  if (isReviewEmail(dbUser.email ?? '') && !(await reviewAccountExpiry())) return null
 
   return {
     expires: payload.exp ? new Date(payload.exp * 1000).toISOString() : undefined,
