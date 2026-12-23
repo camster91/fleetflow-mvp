@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { signIn } from '@/lib/session'
 import { safeCallbackPath } from '@/lib/safeRedirect'
+import { SUPPORT_EMAIL } from '@/lib/support'
 import { AlertCircle, ArrowLeft, Lock, Mail } from 'lucide-react'
 import { AuthLayout } from '../../components/layouts/AuthLayout'
 import { Button } from '../../components/ui/Button'
@@ -142,7 +143,11 @@ export default function LoginPage() {
         </Link>
       </p>
       <p className="mt-3 text-center text-xs text-slate-500">
-        Joining a team or forgot your password? Ask your team’s owner for a link.
+        Joining a team or forgot your password? Ask your team’s owner for a link. If you’re the owner, email{' '}
+        <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-emerald-800 hover:underline">
+          {SUPPORT_EMAIL}
+        </a>
+        .
       </p>
     </AuthLayout>
   )
