@@ -6,6 +6,7 @@ import { prisma } from '../../../lib/prisma'
 import { assertSameOrigin } from '../../../lib/apiAuth'
 import { rateLimitMiddleware } from '../../../lib/rateLimit'
 import { isAccountLocked, recordFailedAttempt } from '../../../lib/loginLockout'
+import { isReviewEmail } from '../../../lib/reviewAccount'
 import { hashPassword, passwordSchema, PASSWORD_MIN_LENGTH, verifyPassword } from '../../../lib/passwords'
 
 const bodySchema = z.object({ currentPassword: z.string().min(1).max(128), newPassword: passwordSchema })
@@ -20,6 +21,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const session = await getUserFromRequest(req)
   if (!session) return res.status(401).json({ error: 'Unauthorized' })
+  // Every reviewer shares this account, so none of them can lock the others out.
+  if (isReviewEmail(session.user.email ?? ''))
+    return res.status(403).json({ error: 'The sample account’s sign-in can’t be changed.' })
   if (!(await rateLimitMiddleware(req, res, 'loginEmail', `change:${session.user.id}`))) return
 
   const parsed = bodySchema.safeParse(req.body)

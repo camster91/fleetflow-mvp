@@ -459,7 +459,7 @@ export const TOOLS: ToolDef[] = [
     name: 'invite_team_members',
     title: 'Invite people',
     description:
-      'Invites up to 20 people by email. No email is sent: use get_member_link afterwards to get each person’s sign-up link to share by text or email. Role defaults to DRIVER.',
+      'Invites up to 20 people by email. No email is sent: use get_invite_link afterwards to get each person’s sign-up link to share by text or email. Role defaults to DRIVER.',
     input: {
       teamId: id('workspace (team)').describe('The workspace id from list_workspaces'),
       emails: z.array(z.string().email().max(254)).min(1).max(20),
@@ -469,12 +469,12 @@ export const TOOLS: ToolDef[] = [
     call: (a) => ({ method: 'POST', path: '/api/team/invite', body: a }),
   },
   {
-    name: 'get_member_link',
-    title: 'Get a sign-in link for a member',
+    name: 'get_invite_link',
+    title: 'Get an invite link',
     description:
-      'Makes a link for a team member: their invite link while pending, or a password reset link once they have joined. Share it with that person only. The result path is relative to the app address.',
+      'Makes the link an invited person uses to join the team. Only for people who have not joined yet. Share it with that person only. The result path is relative to the app address.',
     input: { memberId: id('team member') },
-    call: (a) => ({ method: 'POST', path: '/api/team/member-link', body: { memberId: a.memberId } }),
+    call: (a) => ({ method: 'POST', path: '/api/team/member-link', body: { memberId: a.memberId, inviteOnly: true } }),
   },
   {
     name: 'change_member_role',

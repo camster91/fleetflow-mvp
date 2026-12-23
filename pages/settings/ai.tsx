@@ -15,11 +15,11 @@ interface Connection {
 const STEPS = [
   {
     app: 'Claude',
-    text: 'Settings > Connectors > Add custom connector. Paste the address, then click Connect.',
+    text: 'Open claude.ai/customize/connectors, press + Add, then Add custom connector. Paste the address.',
   },
   {
     app: 'ChatGPT',
-    text: 'Settings > Apps & Connectors > Create (developer mode). Paste the address, then click Connect.',
+    text: 'Open chatgpt.com/plugins, press +, then Add custom MCP server. Paste the address.',
   },
   {
     app: 'Other AI apps',

@@ -2,10 +2,11 @@
  * One paid plan with a 14-day free trial.
  *
  * - The platform owner (the account with User.role 'admin', made by `npm run account-link`) saves the
- *   Stripe secret key, the webhook signing secret and the monthly price on /settings/stripe. They are
- *   stored encrypted in PlatformSetting, not in Cloudflare secrets.
- * - Billing is on only when the key, the webhook secret and a price are all saved. Until then nothing
- *   is blocked and nothing is shown.
+ *   Stripe secret key and the monthly price on /settings/stripe. Stopline makes the product, price,
+ *   webhook and customer portal in Stripe itself. Everything is stored encrypted in PlatformSetting,
+ *   not in Cloudflare secrets.
+ * - Billing is on only when the key and a price are both saved. Until then nothing is blocked and
+ *   nothing is shown.
  * - Each business is billed through its owner (the team owner, or the person in a personal workspace):
  *   one Subscription row per owner. A new business gets 14 days from sign-up; a business that existed
  *   before billing was turned on gets 14 days from the first time billing looks at it.
@@ -25,7 +26,13 @@ const BILLING_SETTING_KEY = 'billing'
 
 export interface BillingSettings {
   stripeSecretKey?: string
-  webhookSecret?: string
+  /** Signing secret of the webhook Stopline made in Stripe. Stripe shows it only when it is made. */
+  webhookSecret?: string | null
+  webhookId?: string | null
+  /** The customer portal settings Stopline made in Stripe (change card, see invoices, cancel). */
+  portalConfigurationId?: string | null
+  /** Which secret key and address the webhook and portal were made for. */
+  connectionFor?: string | null
   /** Monthly price in the currency's smallest unit (cents). */
   monthlyPriceCents?: number | null
   /** Lower-case ISO currency code, e.g. usd or cad. */
@@ -141,6 +148,68 @@ export async function withStripePrice(next: BillingSettings, previous: BillingSe
     nickname: 'Stopline monthly',
   })
   return { ...next, stripeProductId: productId, stripePriceId: price.id, priceForKey: fingerprint }
+}
+
+/** What Stripe tells Stopline about: a business subscribing, paying late or cancelling. */
+export const WEBHOOK_EVENTS = [
+  'checkout.session.completed',
+  'customer.subscription.created',
+  'customer.subscription.updated',
+  'customer.subscription.deleted',
+]
+
+/**
+ * Make the webhook and customer portal in Stripe, so the platform owner only ever pastes a key.
+ * Kept while the key and the app's address stay the same.
+ */
+export async function withStripeConnection(
+  next: BillingSettings,
+  previous: BillingSettings,
+  webhookUrl: string
+): Promise<BillingSettings> {
+  if (!next.stripeSecretKey) {
+    return { ...next, webhookSecret: null, webhookId: null, portalConfigurationId: null, connectionFor: null }
+  }
+  const connectionFor = `${keyFingerprint(next.stripeSecretKey)} ${webhookUrl}`
+  if (previous.connectionFor === connectionFor && previous.webhookSecret) return next
+
+  const portal = await stripeRequest<{ id: string }>(next.stripeSecretKey, 'POST', '/billing_portal/configurations', {
+    'features[customer_update][enabled]': true,
+    'features[customer_update][allowed_updates][0]': 'email',
+    'features[customer_update][allowed_updates][1]': 'address',
+    'features[invoice_history][enabled]': true,
+    'features[payment_method_update][enabled]': true,
+    'features[subscription_cancel][enabled]': true,
+    'features[subscription_cancel][mode]': 'at_period_end',
+  })
+  // Last, so nothing after it can fail and leave a webhook whose signing secret was never saved.
+  const webhook = await stripeRequest<{ id: string; secret: string }>(
+    next.stripeSecretKey,
+    'POST',
+    '/webhook_endpoints',
+    {
+      url: webhookUrl,
+      description: 'Stopline billing',
+      ...Object.fromEntries(WEBHOOK_EVENTS.map((name, i) => [`enabled_events[${i}]`, name])),
+    }
+  )
+  return {
+    ...next,
+    webhookSecret: webhook.secret,
+    webhookId: webhook.id,
+    portalConfigurationId: portal.id,
+    connectionFor,
+  }
+}
+
+/** Remove a webhook Stopline made that is no longer used. A failure only leaves a spare one in Stripe. */
+export async function removeOldWebhook(previous: BillingSettings, currentWebhookId?: string | null): Promise<void> {
+  if (!previous.stripeSecretKey || !previous.webhookId || previous.webhookId === currentWebhookId) return
+  try {
+    await stripeRequest(previous.stripeSecretKey, 'DELETE', `/webhook_endpoints/${previous.webhookId}`)
+  } catch (error) {
+    console.warn('The old Stripe webhook could not be removed:', (error as Error).message)
+  }
 }
 
 /** The platform owner is the account made by `npm run account-link` (User.role 'admin'). */

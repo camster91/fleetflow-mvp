@@ -30,7 +30,7 @@ export function formEncode(params: Params): string {
 
 export async function stripeRequest<T = Record<string, unknown>>(
   secretKey: string,
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'DELETE',
   path: string,
   params: Params = {}
 ): Promise<T> {

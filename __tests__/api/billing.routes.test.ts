@@ -19,7 +19,7 @@ import stripeSettings from '@/pages/api/billing/stripe-settings'
 import checkout from '@/pages/api/billing/checkout'
 import { requireSession, requireTenantContext } from '@/lib/apiAuth'
 import { prisma } from '@/lib/prisma'
-import { encryptSecret } from '@/lib/cryptoSecrets'
+import { decryptSecret, encryptSecret } from '@/lib/cryptoSecrets'
 
 const db = prisma as unknown as {
   platformSetting: { findUnique: jest.Mock; upsert: jest.Mock }
@@ -54,6 +54,7 @@ describe('/api/billing/stripe-settings', () => {
         JSON.stringify({
           stripeSecretKey: 'sk_live_supersecretvalue1234',
           webhookSecret: 'whsec_hidden',
+          webhookId: 'we_1',
           monthlyPriceCents: 2900,
           currency: 'usd',
           stripePriceId: 'price_1',
@@ -68,7 +69,6 @@ describe('/api/billing/stripe-settings', () => {
     expect(res._getJSONData()).toMatchObject({
       secretKeySet: true,
       secretKeyHint: 'sk_live_…1234',
-      webhookSecretSet: true,
       monthlyPrice: '29.00',
       price: '$29 USD/month',
       billingOn: true,
@@ -77,7 +77,6 @@ describe('/api/billing/stripe-settings', () => {
 
   it.each([
     [{ stripeSecretKey: 'pk_live_123' }, 'stripeSecretKey'],
-    [{ webhookSecret: 'abc' }, 'webhookSecret'],
     [{ monthlyPrice: 'twenty' }, 'monthlyPrice'],
     [{ monthlyPrice: '0.10' }, 'monthlyPrice'],
   ])('says which field is wrong: %o', async (body, field) => {
@@ -89,12 +88,74 @@ describe('/api/billing/stripe-settings', () => {
     expect(db.platformSetting.upsert).not.toHaveBeenCalled()
   })
 
-  it('saves keys without a price, leaving billing off', async () => {
+  /** Stripe's side: answers every call and remembers it as "METHOD /path". */
+  function stripe({ fail, account = 1 }: { fail?: string; account?: number } = {}) {
+    const calls: string[] = []
+    global.fetch = jest.fn(async (url: string, init: { method: string }) => {
+      const path = url.replace('https://api.stripe.com/v1', '')
+      calls.push(`${init.method} ${path}`)
+      const ok = path !== fail
+      const id = path.split('/').pop()
+      return {
+        ok,
+        json: async () => (ok ? { id: `${id}_${account}`, secret: 'whsec_new' } : { error: { message: 'No.' } }),
+      }
+    }) as unknown as typeof fetch
+    return calls
+  }
+  const savedSettings = () => JSON.parse(decryptSecret(db.platformSetting.upsert.mock.calls[0][0].create.envelope))
+
+  it('turns billing on from one key and a price: Stopline makes the rest in Stripe', async () => {
     db.user.findUnique.mockResolvedValue({ role: 'admin' })
-    const res = await call(stripeSettings, 'PUT', { stripeSecretKey: 'sk_test_abc123', webhookSecret: 'whsec_abc' })
+    const calls = stripe()
+    const res = await call(stripeSettings, 'PUT', { stripeSecretKey: 'sk_test_abc123', monthlyPrice: '29' })
     expect(res._getStatusCode()).toBe(200)
-    expect(res._getJSONData()).toMatchObject({ secretKeySet: true, webhookSecretSet: true, billingOn: false })
-    expect(db.platformSetting.upsert).toHaveBeenCalled()
+    expect(calls).toEqual([
+      'POST /products',
+      'POST /prices',
+      'POST /billing_portal/configurations',
+      'POST /webhook_endpoints',
+    ])
+    expect(savedSettings()).toMatchObject({
+      webhookSecret: 'whsec_new',
+      webhookId: 'webhook_endpoints_1',
+      portalConfigurationId: 'configurations_1',
+    })
+  })
+
+  it('keeps the webhook for a new price, and swaps it for a new key', async () => {
+    db.user.findUnique.mockResolvedValue({ role: 'admin' })
+    stripe()
+    await call(stripeSettings, 'PUT', { stripeSecretKey: 'sk_test_abc123', monthlyPrice: '29' })
+    db.platformSetting.findUnique.mockResolvedValue(db.platformSetting.upsert.mock.calls[0][0].create)
+
+    let calls = stripe()
+    await call(stripeSettings, 'PUT', { monthlyPrice: '39' })
+    expect(calls).toEqual(['POST /prices'])
+
+    calls = stripe({ account: 2 })
+    await call(stripeSettings, 'PUT', { stripeSecretKey: 'sk_test_other', monthlyPrice: '29' })
+    expect(calls.slice(-2)).toEqual(['POST /webhook_endpoints', 'DELETE /webhook_endpoints/webhook_endpoints_1'])
+  })
+
+  it('saves nothing when Stripe refuses the key', async () => {
+    db.user.findUnique.mockResolvedValue({ role: 'admin' })
+    stripe({ fail: '/webhook_endpoints' })
+    const res = await call(stripeSettings, 'PUT', { stripeSecretKey: 'sk_test_abc123', monthlyPrice: '29' })
+    expect(res._getStatusCode()).toBe(400)
+    expect(db.platformSetting.upsert).not.toHaveBeenCalled()
+  })
+
+  it('removes the webhook when billing is turned off, even if Stripe is down', async () => {
+    db.user.findUnique.mockResolvedValue({ role: 'admin' })
+    db.platformSetting.findUnique.mockResolvedValue({
+      key: 'billing',
+      envelope: encryptSecret(JSON.stringify({ stripeSecretKey: 'sk_test_abc', webhookId: 'we_1' })),
+    })
+    jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const calls = stripe({ fail: '/webhook_endpoints/we_1' })
+    expect((await call(stripeSettings, 'DELETE'))._getStatusCode()).toBe(200)
+    expect(calls).toEqual(['DELETE /webhook_endpoints/we_1'])
   })
 })
 

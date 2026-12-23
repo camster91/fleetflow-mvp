@@ -30,6 +30,8 @@ describe('robots.txt and sitemap', () => {
     expect(xml).toContain(`<loc>${base}/</loc>`)
     expect(xml).toContain(`<loc>${base}/auth/login</loc>`)
     expect(xml).toContain(`<loc>${base}/auth/signup</loc>`)
+    expect(xml).toContain(`<loc>${base}/privacy</loc>`)
+    expect(xml).toContain(`<loc>${base}/terms</loc>`)
     expect(xml).not.toContain('/dashboard')
   })
 })

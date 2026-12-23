@@ -40,9 +40,9 @@ For the local database, add `-- --local`.
 
 One paid plan. Every new business gets a 14-day free trial; after that, without a subscription, it can't add new deliveries (everything else keeps working, including drivers' current stops).
 
-- Signed in as the first administrator, open **Stripe** in the account menu (`/settings/stripe`). Save the Stripe secret key, the monthly price, and the webhook signing secret. These live in the app, encrypted, not in Cloudflare.
-- In Stripe, add a webhook to `https://stopline.app/api/billing/webhook` for `checkout.session.completed` and `customer.subscription.created`, `.updated` and `.deleted`, and save the customer portal settings.
-- Billing stays off, and nothing is blocked, until the key, the webhook secret and a price are all saved.
+- Signed in as the first administrator, open **Stripe** in the account menu (`/settings/stripe`). Save the Stripe secret key and the monthly price. They live in the app, encrypted, not in Cloudflare.
+- On save, Stopline makes the product, price, webhook and customer portal in Stripe. There is nothing to set up there by hand.
+- Billing stays off, and nothing is blocked, until the key and a price are both saved.
 - Business owners see their plan under **Billing** in the account menu, with Subscribe (Stripe Checkout) and Manage billing (Stripe's customer portal).
 
 ## License
@@ -58,3 +58,10 @@ Claude, ChatGPT and other AI apps can run Stopline over MCP at `https://stopline
 - Person-only on purpose: sign-in, passwords, two-step sign-in, accepting invites and approving AI apps.
 - "Log out everywhere" or a password change disconnects AI apps too. People can also disconnect one app from Settings > Connect AI.
 - OAuth data lives in the `OAUTH_KV` namespace. The MCP address comes from `NEXTAUTH_URL`.
+
+### Listing in Claude's and ChatGPT's directories
+
+Signed in as the first administrator, open **App directories** in the account menu (`/settings/app-directories`).
+
+- **Sample account for reviewers:** one press makes a normal account with made-up deliveries and shows its password once. It works for 90 days, reaches only its own workspace, and can't change its sign-in. Making it again starts over; turning it off deletes it (`lib/reviewAccount.ts`).
+- **ChatGPT domain code:** paste the code OpenAI shows. Stopline serves it at `/.well-known/openai-apps-challenge`.

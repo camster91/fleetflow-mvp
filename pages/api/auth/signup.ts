@@ -8,6 +8,7 @@ import { establishSessionCookies } from '../../../lib/authCookies'
 import { getClientIP, rateLimitMiddleware } from '../../../lib/rateLimit'
 import { hashPassword, passwordSchema, PASSWORD_MIN_LENGTH } from '../../../lib/passwords'
 import { newTrial } from '../../../lib/billing'
+import { isReviewEmail } from '../../../lib/reviewAccount'
 
 const schema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -51,6 +52,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
   if (!(await rateLimitMiddleware(req, res, 'register', getClientIP(req)))) return
   const { name, email, password, company } = parsed.data
+  if (isReviewEmail(email)) return res.status(400).json({ error: fieldError('email'), field: 'email' })
 
   // An invited teammate already has an account row (with no password yet); sign-up never takes one over.
   if (await prisma.user.findUnique({ where: { email }, select: { id: true } })) {

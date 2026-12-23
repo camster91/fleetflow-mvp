@@ -19,7 +19,7 @@ import { createPasswordLink, teamControlsAccount } from '@/lib/passwordLinks'
 const findUnique = prisma.teamMember.findUnique as jest.Mock
 const findFirst = prisma.teamMember.findFirst as jest.Mock
 
-async function call(userId: string | null, member: object = {}) {
+async function call(userId: string | null, member: object = {}, body: object = {}) {
   ;(getServerSession as jest.Mock).mockResolvedValue(userId && { user: { id: userId } })
   findUnique.mockResolvedValue({
     id: 'm1',
@@ -31,7 +31,7 @@ async function call(userId: string | null, member: object = {}) {
     team: { ownerId: 'owner' },
     ...member,
   })
-  const { req, res } = createMocks({ method: 'POST', body: { memberId: 'm1' } })
+  const { req, res } = createMocks({ method: 'POST', body: { memberId: 'm1', ...body } })
   await handler(req as never, res as never)
   return res
 }
@@ -48,6 +48,13 @@ describe('POST /api/team/member-link', () => {
       kind: 'invite',
       path: '/invite',
     })
+  })
+
+  it('never gives an AI app a password reset link', async () => {
+    expect((await call('owner', {}, { inviteOnly: true }))._getStatusCode()).toBe(400)
+    expect(createPasswordLink).not.toHaveBeenCalled()
+    const invite = await call('owner', { status: 'PENDING' }, { inviteOnly: true })
+    expect(invite._getJSONData()).toMatchObject({ kind: 'invite' })
   })
 
   it('refuses people who do not run the team', async () => {

@@ -48,6 +48,10 @@ const nextConfig = {
     optimizePackageImports: ['lucide-react'],
   },
 
+  async rewrites() {
+    return [{ source: '/.well-known/openai-apps-challenge', destination: '/api/openai-challenge' }]
+  },
+
   async headers() {
     return [
       {
