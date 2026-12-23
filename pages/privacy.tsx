@@ -53,9 +53,9 @@ export default function PrivacyPage() {
 
       <LegalSection title="If you connect Claude, ChatGPT or another AI app">
         <p>
-          Nothing is shared with an AI app until you connect it and press Allow. After that it can see and change what
+          Nothing is shared with an AI app until you connect it and press Connect. After that it can see and change what
           your own account can, when you ask it to. What it reads goes to the company behind that app, under that
-          company’s privacy policy. You can disconnect it any time in Settings, under AI assistants.
+          company’s privacy policy. You can disconnect it any time in Settings, under Connect AI.
         </p>
       </LegalSection>
 
