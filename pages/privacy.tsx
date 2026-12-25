@@ -45,7 +45,8 @@ export default function PrivacyPage() {
             never see the full number.
           </li>
           <li>
-            <strong>Google</strong> supplies the font on our pages, and its maps open when you tap a map link.
+            <strong>Google</strong> supplies the font on our pages, and its maps open when you tap a map link. When you
+            plan a best route, Google gets the start address and the stop addresses, without customer names.
           </li>
         </ul>
         <p>These companies may store data outside Canada. We may also share information if the law requires it.</p>

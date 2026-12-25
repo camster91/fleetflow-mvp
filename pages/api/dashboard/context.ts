@@ -12,10 +12,9 @@ import {
   driverMaintenanceDto,
   driverVehicleDto,
 } from '@/lib/driverScope'
+import { OPEN_DELIVERY_STATUSES } from '@/lib/deliveryTransitions'
 import { normalizeTimeZone, startOfTodayInZone, startOfTodayInstant } from '@/lib/dateOnly'
 
-/** Deliveries still on someone's list: not delivered, failed or cancelled. */
-const OPEN_STATUSES = ['pending', 'picked-up', 'in-transit', 'delayed']
 const ON_THE_ROAD = ['picked-up', 'in-transit']
 const PROBLEM_STATUSES = ['failed', 'delayed']
 
@@ -64,7 +63,7 @@ async function todayCounts(
       })
     ),
     count(canSeeDeliveries, () =>
-      prisma.delivery.count({ where: and(deliveryWhere, { status: { in: OPEN_STATUSES } }) })
+      prisma.delivery.count({ where: and(deliveryWhere, { status: { in: OPEN_DELIVERY_STATUSES } }) })
     ),
     count(canSeeMaintenance, () =>
       prisma.maintenanceTask.count({
@@ -183,9 +182,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         driverDashboard
           ? prisma.delivery
               .findMany({
-                // A driver's list is the stops still to do, in the order they are due.
-                where: { ...deliveryWhere, status: { in: OPEN_STATUSES } },
-                orderBy: [{ scheduledTime: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
+                // A driver's list is the stops still to do: the planned route first, then by when they are due.
+                where: { ...deliveryWhere, status: { in: OPEN_DELIVERY_STATUSES } },
+                orderBy: [
+                  { stopOrder: { sort: 'asc', nulls: 'last' } },
+                  { scheduledTime: { sort: 'asc', nulls: 'last' } },
+                  { createdAt: 'asc' },
+                ],
                 select: DRIVER_DELIVERY_SELECT,
                 take: TAKE,
               })
@@ -195,7 +198,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
               .then((rows) => rows.map(dbToDelivery)),
       () =>
         prisma.delivery.count({
-          where: driverDashboard ? { ...deliveryWhere, status: { in: OPEN_STATUSES } } : deliveryWhere,
+          where: driverDashboard ? { ...deliveryWhere, status: { in: OPEN_DELIVERY_STATUSES } } : deliveryWhere,
         })
     ),
     source<unknown>(

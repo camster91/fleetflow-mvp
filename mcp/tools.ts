@@ -291,6 +291,37 @@ export const TOOLS: ToolDef[] = [
     call: () => ({ method: 'GET', path: '/api/drivers' }),
   },
 
+  // ─── Best route ───────────────────────────────────────────────────────────
+  {
+    name: 'get_route',
+    title: 'See a driver’s route',
+    description:
+      'Shows a driver’s open stops for today in the order they will drive them, the saved start address, and whether Best route is turned on (ready).',
+    input: { driverId: id('driver') },
+    readOnly: true,
+    call: (a) => ({ method: 'GET', path: '/api/routes', query: { driverId: a.driverId as string } }),
+  },
+  {
+    name: 'plan_route',
+    title: 'Plan the best route',
+    description:
+      'Puts a driver’s open stops for today (2 to 25) in the fastest driving order, there and back. It goes by driving time, not by due times. startAddress is only needed the first time or when it changes.',
+    input: {
+      driverId: id('driver'),
+      startAddress: text(500).optional().describe('Full address the driver leaves from and comes back to'),
+    },
+    call: (a) => ({ method: 'POST', path: '/api/routes', body: a }),
+  },
+  {
+    name: 'clear_route',
+    title: 'Undo the best route',
+    description:
+      'Puts a driver’s stops back in the order they are due. No delivery is changed or deleted, and the route can be planned again.',
+    input: { driverId: id('driver') },
+    destructive: true,
+    call: (a) => ({ method: 'DELETE', path: '/api/routes', query: { driverId: a.driverId as string } }),
+  },
+
   // ─── Vehicles ─────────────────────────────────────────────────────────────
   {
     name: 'list_vehicles',

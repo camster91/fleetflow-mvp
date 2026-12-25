@@ -56,10 +56,19 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     // Nullable date/location fields are cleared by deliveryToDb's falsy checks.
     const merged = mergeDeliveryUpdate(existing, { ...body, driver: assignment.driver ?? '' } as Partial<Delivery>)
     const { ownerId: _ownerId, ...fields } = deliveryToDb(merged, tenant.ownerId)
+    // A stop that moves to another driver, address or day leaves the route it was planned in.
+    const day = (date: Date | null) => date?.toISOString().slice(0, 10)
+    const leavesRoute =
+      assignment.assignedDriverId !== existing.assignedDriverId ||
+      merged.address !== existing.address ||
+      day(fields.scheduledTime) !== day(existing.scheduledTime)
     const wasCompleted = body.status === 'delivered' && existing.status !== 'delivered'
 
     const delivery = await runWrites(async (tx) => {
-      const updated = await tx.delivery.update({ where: { id }, data: { ...fields, ...assignment } })
+      const updated = await tx.delivery.update({
+        where: { id },
+        data: { ...fields, ...assignment, ...(leavesRoute ? { stopOrder: null } : {}) },
+      })
       if (body.status && body.status !== existing.status) {
         await tx.deliveryEvent.create({
           data: {
