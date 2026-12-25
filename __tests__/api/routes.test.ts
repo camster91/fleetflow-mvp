@@ -9,7 +9,7 @@ jest.mock('@/lib/googleRoutes', () => ({
   planFastestOrder: jest.fn(),
 }))
 jest.mock('@/lib/prisma', () => {
-  const prisma = {
+  const prisma: Record<string, unknown> = {
     delivery: { findMany: jest.fn(), updateMany: jest.fn() },
     team: { findUnique: jest.fn(), update: jest.fn() },
     auditLog: { count: jest.fn(async () => 0), create: jest.fn() },

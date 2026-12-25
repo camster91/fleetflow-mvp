@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import BestRouteButton from '@/components/BestRouteButton'
 import BestRouteModal, { drivingTime } from '@/components/BestRouteModal'
 
 const stops = [
@@ -17,6 +18,22 @@ function answers(routes: Record<string, { ok?: boolean; body: object }>) {
   return fetchMock
 }
 const names = () => screen.getAllByRole('listitem').map((item) => item.textContent)
+
+describe('BestRouteButton', () => {
+  it('stays hidden until a Google Maps key is saved', async () => {
+    const fetchMock = answers({ GET: { body: { ready: false, startAddress: '', stops: [] } } })
+    const { container } = render(<BestRouteButton />)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('opens the planner once it is ready', async () => {
+    answers({ GET: { body: { ready: true, startAddress: '', stops: [] } } })
+    render(<BestRouteButton />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Best route' }))
+    expect(await screen.findByRole('dialog', { name: 'Best route' })).toBeInTheDocument()
+  })
+})
 
 describe('BestRouteModal', () => {
   it('sorts the only driver’s stops in one press', async () => {

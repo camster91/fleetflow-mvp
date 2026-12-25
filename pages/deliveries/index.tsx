@@ -14,7 +14,6 @@ import {
   Trash2,
   ChevronDown,
   AlertCircle,
-  Route as RouteIcon,
 } from 'lucide-react'
 import { DeliveryTimeline } from '../../components/DeliveryTimeline'
 import { DashboardLayout } from '../../components/layouts/DashboardLayout'
@@ -30,7 +29,7 @@ import * as api from '../../services/apiService'
 import type { Delivery, Vehicle, Client } from '../../services/apiService'
 import { notify } from '../../services/notifications'
 import DeliveryFormModal from '../../components/DeliveryFormModal'
-import BestRouteModal from '../../components/BestRouteModal'
+import BestRouteButton from '../../components/BestRouteButton'
 import { useConfirmDialog } from '../../components/ui/ConfirmDialog'
 import toast from 'react-hot-toast'
 import { useDataFetch } from '../../hooks/useDataFetch'
@@ -90,16 +89,6 @@ export default function DeliveriesPage() {
   const { openConfirm } = useConfirmDialog()
   const { role, loading: roleLoading } = useWorkspaceRole()
   const canManage = role !== null && canManageDeliveries(role)
-  const [isRouteOpen, setIsRouteOpen] = useState(false)
-  // Best route shows only once the Stopline owner has saved a Google Maps key.
-  const [routeReady, setRouteReady] = useState(false)
-  useEffect(() => {
-    if (!canManage) return
-    fetch('/api/routes')
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => setRouteReady(data?.ready === true))
-      .catch(() => setRouteReady(false))
-  }, [canManage])
   const [expandedTimeline, setExpandedTimeline] = useState<string | null>(null)
   const lastPolled = lastUpdated ?? new Date()
 
@@ -225,7 +214,7 @@ export default function DeliveriesPage() {
         title="Delivery Management"
         subtitle="Track and manage all your deliveries in real-time"
         actions={
-          <div className="flex items-center space-x-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -255,16 +244,7 @@ export default function DeliveriesPage() {
             >
               Export CSV
             </Button>
-            {canManage && routeReady && (
-              <Button
-                variant="outline"
-                size="sm"
-                iconLeft={<RouteIcon className="h-4 w-4" />}
-                onClick={() => setIsRouteOpen(true)}
-              >
-                Best route
-              </Button>
-            )}
+            {canManage && <BestRouteButton />}
             {canManage && (
               <Button
                 variant="primary"
@@ -550,8 +530,6 @@ export default function DeliveriesPage() {
           <Plus className="h-6 w-6" />
         </button>
       )}
-
-      {isRouteOpen && <BestRouteModal onClose={() => setIsRouteOpen(false)} />}
 
       <DeliveryFormModal
         isOpen={isFormOpen}
