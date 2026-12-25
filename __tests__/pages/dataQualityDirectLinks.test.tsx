@@ -47,6 +47,7 @@ jest.mock('@/components/MaintenanceTaskFormModal', () => ({ __esModule: true, de
 jest.mock('@/components/ui/ConfirmDialog', () => ({
   useConfirmDialog: () => ({ openConfirm: jest.fn(), openPrompt: jest.fn() }),
 }))
+jest.mock('@/components/BestRouteButton', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/DeliveryTimeline', () => ({ DeliveryTimeline: () => null }))
 
 import { usePaginatedList } from '@/hooks/usePaginatedList'

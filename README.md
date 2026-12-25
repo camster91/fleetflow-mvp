@@ -45,6 +45,14 @@ One paid plan. Every new business gets a 14-day free trial; after that, without 
 - Billing stays off, and nothing is blocked, until the key and a price are both saved.
 - Business owners see their plan under **Billing** in the account menu, with Subscribe (Stripe Checkout) and Manage billing (Stripe's customer portal).
 
+## Best route
+
+On Deliveries, **Best route** puts a driver's stops for today in the fastest order. It uses Google's Routes API and stays hidden until a key is saved.
+
+- Signed in as the first administrator, open **Google Maps** in the account menu (`/settings/maps`) and paste a key from a Google Cloud project with the Routes API turned on. It lives in the app, encrypted, not in Cloudflare.
+- Google bills one request per planned route, not per stop (`lib/googleRoutes.ts`). Each business can plan 50 routes a day.
+- Up to 25 stops per route. It goes by driving time, not by due times.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
