@@ -2,12 +2,20 @@ import { PrismaClient } from '@prisma/client'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { PrismaD1 } from '@prisma/adapter-d1'
 
-let client: PrismaClient | undefined
+/**
+ * One client per request, never one for the whole Worker: Cloudflare stops a request that waits on work
+ * another request started, so with a shared client the first page load could fail with a 500.
+ * See https://opennext.js.org/cloudflare/howtos/db
+ */
+const clients = new WeakMap<object, PrismaClient>()
 
 function getClient(): PrismaClient {
+  const { ctx, env } = getCloudflareContext()
+  let client = clients.get(ctx)
   if (!client) {
-    const { DB } = getCloudflareContext().env as unknown as { DB: ConstructorParameters<typeof PrismaD1>[0] }
+    const { DB } = env as unknown as { DB: ConstructorParameters<typeof PrismaD1>[0] }
     client = new PrismaClient({ adapter: new PrismaD1(DB), log: ['error'] })
+    clients.set(ctx, client)
   }
   return client
 }
