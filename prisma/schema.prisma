@@ -305,6 +305,8 @@ model Delivery {
 
   // Photos (JSON string)
   photos            String?  // JSON string: DeliveryPhoto[]
+
+  stopOrder         Int?     // place in the driver's planned route (1 is first); null means not planned
   
   // Events
   events          DeliveryEvent[]

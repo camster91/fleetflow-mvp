@@ -29,6 +29,7 @@ import * as api from '../../services/apiService'
 import type { Delivery, Vehicle, Client } from '../../services/apiService'
 import { notify } from '../../services/notifications'
 import DeliveryFormModal from '../../components/DeliveryFormModal'
+import BestRouteButton from '../../components/BestRouteButton'
 import { useConfirmDialog } from '../../components/ui/ConfirmDialog'
 import toast from 'react-hot-toast'
 import { useDataFetch } from '../../hooks/useDataFetch'
@@ -213,7 +214,7 @@ export default function DeliveriesPage() {
         title="Delivery Management"
         subtitle="Track and manage all your deliveries in real-time"
         actions={
-          <div className="flex items-center space-x-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -243,6 +244,7 @@ export default function DeliveriesPage() {
             >
               Export CSV
             </Button>
+            {canManage && <BestRouteButton />}
             {canManage && (
               <Button
                 variant="primary"

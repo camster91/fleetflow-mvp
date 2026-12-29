@@ -15,6 +15,11 @@ export const DELIVERY_STATUSES = [
 ] as const
 export const deliveryStatusSchema = z.enum(DELIVERY_STATUSES)
 
+/** Deliveries still on someone's list: not delivered, failed or cancelled. */
+export const OPEN_DELIVERY_STATUSES = ['pending', 'picked-up', 'in-transit', 'delayed'] satisfies Array<
+  (typeof DELIVERY_STATUSES)[number]
+>
+
 /** Driver/status-control transitions: every stored status except the dispatcher-only `delayed`. */
 export const deliveryStatusTransitionSchema = z
   .object({

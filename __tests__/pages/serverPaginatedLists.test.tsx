@@ -53,6 +53,7 @@ jest.mock('@/components/DeliveryFormModal', () => ({
       </div>
     ) : null,
 }))
+jest.mock('@/components/BestRouteButton', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/DeliveryTimeline', () => ({ DeliveryTimeline: () => null }))
 jest.mock('@/components/ClientFormModal', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/MaintenanceTaskFormModal', () => ({ __esModule: true, default: () => null }))
