@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { requireTenantContext } from '../../../lib/apiAuth'
-import { getBillingStatus } from '../../../lib/billing'
+import { currentBill, getBillingStatus } from '../../../lib/billing'
 
 /** The active workspace's plan: trial days left, subscribed, or trial ended. `state: 'off'` until billing is set up. */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -13,5 +13,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   res.setHeader('Cache-Control', 'private, no-store')
   const { tenant } = context
   const status = await getBillingStatus(tenant.ownerId)
-  return res.json({ ...status, canManage: tenant.role === 'OWNER' })
+  const bill = status.state === 'off' || status.state === 'free' ? null : await currentBill(tenant.ownerId)
+  return res.json({ ...status, ...bill, canManage: tenant.role === 'OWNER' })
 }

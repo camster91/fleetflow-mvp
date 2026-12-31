@@ -8,6 +8,9 @@ import { parseBody, teamInviteSchema } from '../../../lib/validation'
 import { canAssignRole, normalizeTeamRole } from '../../../lib/permissions'
 import type { TeamRole } from '../../../types'
 
+/** People in one team, open invites included. The driver lists (/api/drivers) show up to 100. */
+const TEAM_LIMIT = 100
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
 
@@ -110,7 +113,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         where: { teamId, status: { in: ['ACCEPTED', 'PENDING'] } },
       })
       const seatsToReserve = actions.filter((action) => action.kind === 'create' || action.kind === 'reactivate').length
-      if (occupiedSeats + seatsToReserve > 10) {
+      if (occupiedSeats + seatsToReserve > TEAM_LIMIT) {
         throw new Error('TEAM_SEAT_LIMIT_EXCEEDED')
       }
 
@@ -176,7 +179,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     })
   } catch (error) {
     if (error instanceof Error && error.message === 'TEAM_SEAT_LIMIT_EXCEEDED') {
-      return res.status(400).json({ error: 'Team member limit would be exceeded' })
+      return res.status(400).json({ error: `A team can have up to ${TEAM_LIMIT} people, open invites included.` })
     }
     console.error('Invitation error:', error)
     return res.status(500).json({ error: 'Internal server error' })

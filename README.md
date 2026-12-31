@@ -38,11 +38,12 @@ For the local database, add `-- --local`.
 
 ## Billing
 
-One paid plan. Every new business gets a 14-day free trial; after that, without a subscription, it can't add new deliveries (everything else keeps working, including drivers' current stops).
+One paid plan: a monthly price that covers a few drivers, then a price for each extra driver ($29 USD with 3 drivers, then $9 each). Office users are free. Every new business gets a 14-day free trial; after that, without a subscription, it can't add new deliveries (everything else keeps working, including drivers' current stops).
 
-- Signed in as the first administrator, open **Stripe** in the account menu (`/settings/stripe`). Save the Stripe secret key and the monthly price. They live in the app, encrypted, not in Cloudflare.
+- Signed in as the first administrator, open **Stripe** in the account menu (`/settings/stripe`). Save the Stripe secret key, the monthly price, how many drivers it includes and the price for each extra one. They live in the app, encrypted, not in Cloudflare.
 - On save, Stopline makes the product, price, webhook and customer portal in Stripe. There is nothing to set up there by hand.
-- Billing stays off, and nothing is blocked, until the key and a price are both saved.
+- Billing stays off, and nothing is blocked, until the key and prices are saved.
+- A driver counts once they join. Adding, removing or changing the role of a driver updates the quantity on the Stripe subscription with no proration, so it changes the next bill and never the current month (`syncDriverCount` in `lib/billing.ts`).
 - Business owners see their plan under **Billing** in the account menu, with Subscribe (Stripe Checkout) and Manage billing (Stripe's customer portal).
 
 ## Best route

@@ -1,4 +1,5 @@
 import { NextApiRequest, NextApiResponse } from 'next'
+import { syncDriverCount } from '../../../lib/billing'
 import { prisma } from '../../../lib/prisma'
 import { runWrites } from '../../../lib/runWrites'
 import {
@@ -141,6 +142,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           })
         await tx.teamMember.update({ where: { id: memberId }, data: { role } })
       })
+      await syncDriverCount(ctx.member.team.ownerId)
       return res.json({ success: true })
     } catch {
       return res.status(400).json({ error: 'Failed to update role' })
@@ -183,6 +185,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         })
         await tx.teamMember.delete({ where: { id: memberId } })
       })
+      await syncDriverCount(ctx.member.team.ownerId)
       return res.json({ success: true })
     } catch {
       return res.status(400).json({ error: 'Failed to remove member' })

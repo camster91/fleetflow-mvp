@@ -12,6 +12,7 @@ jest.mock('@/lib/prisma', () => ({
     platformSetting: { findUnique: jest.fn(), upsert: jest.fn(), deleteMany: jest.fn() },
     subscription: { findUnique: jest.fn(), create: jest.fn() },
     user: { findUnique: jest.fn() },
+    teamMember: { findMany: jest.fn(async () => []) },
   },
 }))
 
@@ -25,7 +26,10 @@ const db = prisma as unknown as {
   platformSetting: { findUnique: jest.Mock; upsert: jest.Mock }
   subscription: { findUnique: jest.Mock }
   user: { findUnique: jest.Mock }
+  teamMember: { findMany: jest.Mock }
 }
+
+const PLAN = { monthlyPrice: '29', includedDrivers: '3', extraDriverPrice: '9' }
 
 async function call(handler: typeof stripeSettings, method: string, body?: object) {
   const { req, res } = createMocks<NextApiRequest, NextApiResponse>({ method: method as never, body: body as never })
@@ -56,6 +60,8 @@ describe('/api/billing/stripe-settings', () => {
           webhookSecret: 'whsec_hidden',
           webhookId: 'we_1',
           monthlyPriceCents: 2900,
+          includedDrivers: 3,
+          extraDriverCents: 900,
           currency: 'usd',
           stripePriceId: 'price_1',
         })
@@ -70,15 +76,23 @@ describe('/api/billing/stripe-settings', () => {
       secretKeySet: true,
       secretKeyHint: 'sk_live_…1234',
       monthlyPrice: '29.00',
-      price: '$29 USD/month',
+      includedDrivers: '3',
+      extraDriverPrice: '9.00',
+      price: '$29 USD/month with 3 drivers, plus $9 for each extra driver',
       billingOn: true,
     })
   })
 
   it.each([
     [{ stripeSecretKey: 'pk_live_123' }, 'stripeSecretKey'],
-    [{ monthlyPrice: 'twenty' }, 'monthlyPrice'],
-    [{ monthlyPrice: '0.10' }, 'monthlyPrice'],
+    [{ ...PLAN, monthlyPrice: 'twenty' }, 'monthlyPrice'],
+    [{ ...PLAN, monthlyPrice: '0.10' }, 'monthlyPrice'],
+    // A blank box used to save quietly and leave billing off.
+    [{ ...PLAN, stripeSecretKey: 'sk_live_abc', monthlyPrice: '' }, 'monthlyPrice'],
+    [{ ...PLAN, includedDrivers: '' }, 'includedDrivers'],
+    [{ ...PLAN, includedDrivers: '0' }, 'includedDrivers'],
+    [{ ...PLAN, extraDriverPrice: '' }, 'extraDriverPrice'],
+    [PLAN, 'stripeSecretKey'],
   ])('says which field is wrong: %o', async (body, field) => {
     db.user.findUnique.mockResolvedValue({ role: 'admin' })
     const res = await call(stripeSettings, 'PUT', body)
@@ -108,7 +122,7 @@ describe('/api/billing/stripe-settings', () => {
   it('turns billing on from one key and a price: Stopline makes the rest in Stripe', async () => {
     db.user.findUnique.mockResolvedValue({ role: 'admin' })
     const calls = stripe()
-    const res = await call(stripeSettings, 'PUT', { stripeSecretKey: 'sk_test_abc123', monthlyPrice: '29' })
+    const res = await call(stripeSettings, 'PUT', { stripeSecretKey: 'sk_test_abc123', ...PLAN })
     expect(res._getStatusCode()).toBe(200)
     expect(calls).toEqual([
       'POST /products',
@@ -126,22 +140,22 @@ describe('/api/billing/stripe-settings', () => {
   it('keeps the webhook for a new price, and swaps it for a new key', async () => {
     db.user.findUnique.mockResolvedValue({ role: 'admin' })
     stripe()
-    await call(stripeSettings, 'PUT', { stripeSecretKey: 'sk_test_abc123', monthlyPrice: '29' })
+    await call(stripeSettings, 'PUT', { stripeSecretKey: 'sk_test_abc123', ...PLAN })
     db.platformSetting.findUnique.mockResolvedValue(db.platformSetting.upsert.mock.calls[0][0].create)
 
     let calls = stripe()
-    await call(stripeSettings, 'PUT', { monthlyPrice: '39' })
+    await call(stripeSettings, 'PUT', { ...PLAN, monthlyPrice: '39' })
     expect(calls).toEqual(['POST /prices'])
 
     calls = stripe({ account: 2 })
-    await call(stripeSettings, 'PUT', { stripeSecretKey: 'sk_test_other', monthlyPrice: '29' })
+    await call(stripeSettings, 'PUT', { stripeSecretKey: 'sk_test_other', ...PLAN })
     expect(calls.slice(-2)).toEqual(['POST /webhook_endpoints', 'DELETE /webhook_endpoints/webhook_endpoints_1'])
   })
 
   it('saves nothing when Stripe refuses the key', async () => {
     db.user.findUnique.mockResolvedValue({ role: 'admin' })
     stripe({ fail: '/webhook_endpoints' })
-    const res = await call(stripeSettings, 'PUT', { stripeSecretKey: 'sk_test_abc123', monthlyPrice: '29' })
+    const res = await call(stripeSettings, 'PUT', { stripeSecretKey: 'sk_test_abc123', ...PLAN })
     expect(res._getStatusCode()).toBe(400)
     expect(db.platformSetting.upsert).not.toHaveBeenCalled()
   })
@@ -167,6 +181,29 @@ describe('/api/billing/checkout', () => {
     })
     const res = await call(checkout, 'POST')
     expect(res._getStatusCode()).toBe(403)
+  })
+
+  it('opens Stripe with the number of drivers on the team', async () => {
+    ;(requireTenantContext as jest.Mock).mockResolvedValue({
+      session: { user: { id: 'owner-1' } },
+      tenant: { ownerId: 'owner-1', teamId: 't1', role: 'OWNER' },
+    })
+    db.user.findUnique.mockResolvedValue({ role: 'fleet_manager', email: 'owner@example.com' })
+    db.platformSetting.findUnique.mockResolvedValue({
+      envelope: encryptSecret(
+        JSON.stringify({ stripeSecretKey: 'sk_test_abc', webhookSecret: 'whsec_1', stripePriceId: 'price_1' })
+      ),
+    })
+    db.subscription.findUnique.mockResolvedValue({ status: 'TRIAL', trialEndsAt: null })
+    db.teamMember.findMany.mockResolvedValue([{ userId: 'd1' }, { userId: 'd2' }, { userId: 'd3' }, { userId: 'd4' }])
+    let sent = new URLSearchParams()
+    global.fetch = jest.fn(async (_url: string, init: { body: string }) => {
+      sent = new URLSearchParams(init.body)
+      return { ok: true, json: async () => ({ url: 'https://checkout.stripe.com/c/1' }) }
+    }) as unknown as typeof fetch
+    expect((await call(checkout, 'POST'))._getStatusCode()).toBe(200)
+    expect(sent.get('line_items[0][price]')).toBe('price_1')
+    expect(sent.get('line_items[0][quantity]')).toBe('4')
   })
 
   it('has nothing to pay for while billing is off', async () => {

@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { z } from 'zod'
+import { syncDriverCount } from '../../../lib/billing'
 import { prisma } from '../../../lib/prisma'
 import { runWrites } from '../../../lib/runWrites'
 import { assertSameOrigin, isTeamInviteExpired } from '../../../lib/apiAuth'
@@ -113,5 +114,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       })
     }
   })
+  if (link.kind === 'invite') {
+    const joined = await prisma.teamMember.findUnique({
+      where: { id: link.memberId },
+      select: { team: { select: { ownerId: true } } },
+    })
+    if (joined) await syncDriverCount(joined.team.ownerId)
+  }
   return res.json({ email: link.email })
 }

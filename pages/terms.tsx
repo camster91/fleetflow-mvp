@@ -4,7 +4,7 @@ import { SUPPORT_EMAIL } from '../lib/support'
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms" updated="December 23, 2026">
+    <LegalPage title="Terms" updated="December 31, 2026">
       <p>
         These are the rules for using Stopline, which is run by Cameron Ashley, operating as Ashbi Design, in Ontario,
         Canada. By using Stopline you agree to them.
@@ -41,8 +41,9 @@ export default function TermsPage() {
       <LegalSection title="Paying">
         <p>
           When a plan has a price, you see it before you subscribe. Plans renew every month through Stripe until you
-          cancel. You can cancel any time under Billing, and you keep access until the end of the month you paid for.
-          There are no refunds for a month you have already paid for.
+          cancel. If your plan charges for extra drivers, adding or removing one changes your next bill, not the month
+          you are in. You can cancel any time under Billing, and you keep access until the end of the month you paid
+          for. There are no refunds for a month you have already paid for.
         </p>
       </LegalSection>
 
