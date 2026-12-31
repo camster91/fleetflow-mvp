@@ -86,14 +86,11 @@ describe('team invitation provisioning', () => {
       id: 'team-1',
       name: 'Acme',
       ownerId: 'owner-1',
-      members: Array.from({ length: 10 }, (_, index) => ({
-        id: `member-${index}`,
-        status: index === 9 ? 'PENDING' : 'ACCEPTED',
-      })),
+      members: [],
     })
     mockTx.user.findMany.mockResolvedValue([])
     mockTx.teamMember.findMany.mockResolvedValue([])
-    mockTx.teamMember.count.mockResolvedValue(10)
+    mockTx.teamMember.count.mockResolvedValue(100)
     const { req, res } = createMocks({
       method: 'POST',
       body: { teamId: 'team-1', emails: ['new@example.com'], role: 'MEMBER' },
@@ -102,7 +99,7 @@ describe('team invitation provisioning', () => {
     await handler(req as never, res as never)
 
     expect(res._getStatusCode()).toBe(400)
-    expect(JSON.parse(res._getData())).toEqual({ error: 'Team member limit would be exceeded' })
+    expect(JSON.parse(res._getData())).toEqual({ error: 'A team can have up to 100 people, open invites included.' })
     expect(mockTx.teamMember.create).not.toHaveBeenCalled()
   })
 
