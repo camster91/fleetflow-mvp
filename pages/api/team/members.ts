@@ -1,5 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next'
 import { getServerSession, authOptions } from '../../../lib/auth'
+import { syncDriverCount } from '../../../lib/billing'
 import { prisma } from '../../../lib/prisma'
 import { runWrites } from '../../../lib/runWrites'
 import { TeamRole } from '../../../types'
@@ -152,6 +153,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           return updated
         })
 
+        await syncDriverCount(member.team.ownerId)
         return res.status(200).json({ member: updatedMember })
       } catch (error) {
         console.error('Failed to update member:', error)
@@ -220,6 +222,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           await tx.teamMember.delete({ where: { id: memberId } })
         })
 
+        await syncDriverCount(member.team.ownerId)
         return res.status(200).json({ success: true })
       } catch (error) {
         console.error('Failed to remove member:', error)

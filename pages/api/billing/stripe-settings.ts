@@ -21,14 +21,20 @@ const schema = z
   .object({
     // Blank keeps what is saved, so the form never has to show a secret back.
     stripeSecretKey: z.string().trim().max(255).optional(),
-    // "29" or "29.99"; blank means no price yet (billing stays off).
-    monthlyPrice: z.string().trim().max(12).optional(),
+    // "29" or "29.99"
+    monthlyPrice: z.string().trim().max(12).default(''),
+    /** Drivers the monthly price covers, e.g. "3". */
+    includedDrivers: z.string().trim().max(4).default(''),
+    /** Monthly price for each driver above that, e.g. "9". */
+    extraDriverPrice: z.string().trim().max(12).default(''),
     currency: z.string().trim().toLowerCase().max(3).optional(),
   })
   .strict()
 
 const SECRET_KEY = /^(sk|rk)_(test|live)_[A-Za-z0-9]+$/
 const PRICE = /^\d{1,6}(\.\d{1,2})?$/
+const toCents = (price: string) => Math.round(Number(price) * 100)
+const fromCents = (cents?: number | null) => (cents ? (cents / 100).toFixed(2) : '')
 const CURRENCY = /^[a-z]{3}$/
 
 /** What the settings page shows. Secrets are never sent back, only whether one is saved. */
@@ -37,7 +43,9 @@ function view(settings: BillingSettings) {
   return {
     secretKeySet: Boolean(key),
     secretKeyHint: key ? `${key.slice(0, 8)}…${key.slice(-4)}` : null,
-    monthlyPrice: settings.monthlyPriceCents ? (settings.monthlyPriceCents / 100).toFixed(2) : '',
+    monthlyPrice: fromCents(settings.monthlyPriceCents),
+    includedDrivers: settings.includedDrivers ? String(settings.includedDrivers) : '',
+    extraDriverPrice: fromCents(settings.extraDriverCents),
     currency: settings.currency ?? 'usd',
     price: priceLabel(settings),
     billingOn: billingIsOn(settings),
@@ -74,22 +82,32 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       error: 'The secret key starts with sk_live_ or sk_test_ (or rk_ for a restricted key).',
       field: 'stripeSecretKey',
     })
-  if (input.monthlyPrice && !PRICE.test(input.monthlyPrice))
+  // Every part of the plan is needed, so a blank one is an error and never a quiet save with billing off.
+  if (!PRICE.test(input.monthlyPrice))
     return res
       .status(400)
       .json({ error: 'Enter the monthly price as a number, like 29 or 29.99.', field: 'monthlyPrice' })
+  const monthlyPriceCents = toCents(input.monthlyPrice)
+  if (monthlyPriceCents < 50)
+    return res.status(400).json({ error: 'Stripe needs a price of at least 0.50.', field: 'monthlyPrice' })
+  if (!/^[1-9]\d{0,3}$/.test(input.includedDrivers))
+    return res.status(400).json({ error: 'Enter how many drivers are included, like 3.', field: 'includedDrivers' })
+  const extraDriverCents = PRICE.test(input.extraDriverPrice) ? toCents(input.extraDriverPrice) : 0
+  if (!extraDriverCents)
+    return res.status(400).json({ error: 'Enter the price for each extra driver, like 9.', field: 'extraDriverPrice' })
   const currency = input.currency || 'usd'
   if (!CURRENCY.test(currency))
     return res.status(400).json({ error: 'Use a three-letter currency code, like USD or CAD.', field: 'currency' })
-  const cents = input.monthlyPrice ? Math.round(Number(input.monthlyPrice) * 100) : null
-  if (cents !== null && cents < 50)
-    return res.status(400).json({ error: 'Stripe needs a price of at least 0.50.', field: 'monthlyPrice' })
 
   const previous = await loadBillingSettings()
+  if (!input.stripeSecretKey && !previous.stripeSecretKey)
+    return res.status(400).json({ error: 'Paste your Stripe secret key.', field: 'stripeSecretKey' })
   let next: BillingSettings = {
     ...previous,
     stripeSecretKey: input.stripeSecretKey || previous.stripeSecretKey,
-    monthlyPriceCents: cents,
+    monthlyPriceCents,
+    includedDrivers: Number(input.includedDrivers),
+    extraDriverCents,
     currency,
   }
   try {

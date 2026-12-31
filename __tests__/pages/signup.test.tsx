@@ -37,5 +37,5 @@ test('says what it costs and links the terms and privacy pages', () => {
   unmount()
 
   render(<SignUpPage price="$29 USD/month" />)
-  expect(screen.getByText('Free for 14 days, then $29 USD/month.')).toBeInTheDocument()
+  expect(screen.getByText('Free for 14 days, then $29 USD/month. Office users are free.')).toBeInTheDocument()
 })

@@ -26,6 +26,7 @@ export default function InvitePage() {
   const [showRoleDropdown, setShowRoleDropdown] = useState<number | null>(null)
   const [teamId, setTeamId] = useState<string | null>(null)
   const [noTeam, setNoTeam] = useState(false)
+  const [price, setPrice] = useState<string | null>(null)
 
   useEffect(() => {
     fetch('/api/team/workspaces')
@@ -40,6 +41,14 @@ export default function InvitePage() {
         setNoTeam(!active)
       })
       .catch(() => notify.error('Unable to load your active workspace'))
+  }, [])
+
+  // An extra driver can cost more, so the plan is shown before anyone is invited.
+  useEffect(() => {
+    fetch('/api/billing')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((billing) => setPrice(billing?.monthlyTotal ? billing.price : null))
+      .catch(() => undefined)
   }, [])
 
   const roles = getAllRoles().filter((r) => r.value !== 'OWNER')
@@ -262,6 +271,11 @@ export default function InvitePage() {
               <p>
                 You get a link for each person. Send it to them by text or chat, and they choose their own password.
               </p>
+              {price && (
+                <p className="mt-2">
+                  Your plan is {price}. A driver counts from your next bill after they join. Office users are free.
+                </p>
+              )}
             </div>
           </div>
         </div>

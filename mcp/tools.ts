@@ -490,7 +490,7 @@ export const TOOLS: ToolDef[] = [
     name: 'invite_team_members',
     title: 'Invite people',
     description:
-      'Invites up to 20 people by email. No email is sent: use get_invite_link afterwards to get each person’s sign-up link to share by text or email. Role defaults to DRIVER.',
+      'Invites up to 20 people by email. No email is sent: use get_invite_link afterwards to get each person’s sign-up link to share by text or email. Role defaults to DRIVER. On the paid plan, drivers above the included number add to the monthly bill once they join, so say so before inviting a driver.',
     input: {
       teamId: id('workspace (team)').describe('The workspace id from list_workspaces'),
       emails: z.array(z.string().email().max(254)).min(1).max(20),
