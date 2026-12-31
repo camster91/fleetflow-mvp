@@ -11,7 +11,7 @@ interface AuthLayoutProps {
 export const AuthLayout: React.FC<AuthLayoutProps> = ({
   children,
   title = 'Stopline',
-  subtitle = 'Fleet operations, organized.',
+  subtitle = 'Delivery dispatch for small businesses.',
 }) => {
   return (
     <div className="min-h-screen bg-slate-50 flex">
@@ -58,10 +58,10 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
             {/* Feature List */}
             <div className="space-y-4">
               {[
-                'Vehicle and delivery records',
-                'Fleet reports and CSV exports',
-                'Maintenance scheduling',
-                'Role-based team workspaces',
+                'Plan stops and pick a driver',
+                'Drivers see their stops on their phone',
+                'See what is on the road, delivered or running late',
+                'Keep track of vans and when they need service',
               ].map((feature, index) => (
                 <div key={index} className="flex items-center space-x-3">
                   <div className="h-6 w-6 rounded-full bg-emerald-500/20 flex items-center justify-center">

@@ -12,7 +12,7 @@ export default function App({ Component, pageProps }: AppProps) {
       <ConfirmDialogProvider>
         <OfflineBanner />
         <Head>
-          <title>Stopline - Fleet Operations, Organized</title>
+          <title>Stopline | Delivery dispatch for small businesses</title>
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <meta
             name="description"
@@ -22,7 +22,7 @@ export default function App({ Component, pageProps }: AppProps) {
 
           {/* Open Graph */}
           <meta property="og:title" content="Stopline" />
-          <meta property="og:description" content="Fleet operations, organized." />
+          <meta property="og:description" content="Delivery dispatch for small businesses." />
           <meta property="og:type" content="website" />
 
           {/* PWA */}

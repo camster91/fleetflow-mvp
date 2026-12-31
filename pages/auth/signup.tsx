@@ -1,12 +1,26 @@
 import { useState } from 'react'
+import type { GetServerSideProps } from 'next'
+import Head from 'next/head'
 import Link from 'next/link'
 import { AlertCircle } from 'lucide-react'
 import { AuthLayout } from '../../components/layouts/AuthLayout'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
+import { planLine } from '../../lib/planLine'
+
+interface SignUpProps {
+  /** The monthly price the platform owner saved, e.g. "$29 USD/month"; null until billing is set up. */
+  price?: string | null
+}
+
+export const getServerSideProps: GetServerSideProps<SignUpProps> = async () => {
+  // Loaded here so the page itself stays free of server code.
+  const { publicPriceLabel } = await import('../../lib/billing')
+  return { props: { price: await publicPriceLabel() } }
+}
 
 /** A new business makes its own account and workspace, then lands on the dashboard as its owner. */
-export default function SignUpPage() {
+export default function SignUpPage({ price = null }: SignUpProps) {
   const [form, setForm] = useState({ name: '', email: '', password: '', company: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -38,8 +52,12 @@ export default function SignUpPage() {
 
   return (
     <AuthLayout title="Get started" subtitle="Set up your delivery team in a minute">
+      <Head>
+        <title>Create your account | Stopline</title>
+      </Head>
       <div className="text-center mb-8">
         <h2 className="text-2xl font-bold text-slate-900">Create your account</h2>
+        <p className="mt-2 text-sm text-slate-600">{planLine(price)}</p>
       </div>
 
       <form onSubmit={submit} className="space-y-5">
@@ -73,6 +91,17 @@ export default function SignUpPage() {
         <Button type="submit" variant="primary" fullWidth size="lg" loading={loading}>
           Create account
         </Button>
+        <p className="text-center text-sm text-slate-600">
+          By creating an account, you agree to our{' '}
+          <Link href="/terms" className="font-semibold text-emerald-800 hover:underline">
+            Terms
+          </Link>
+          . Our{' '}
+          <Link href="/privacy" className="font-semibold text-emerald-800 hover:underline">
+            Privacy
+          </Link>{' '}
+          page says how we handle your data.
+        </p>
       </form>
 
       <p className="mt-8 text-center text-sm text-slate-600">
