@@ -9,7 +9,7 @@ const bills = {
   ended: { state: 'ended', trialDaysLeft: 0, trialEndsAt: end, price, drivers: 2, monthlyTotal: '$29 USD/month', canManage: true, cancelAtPeriodEnd: false, hasStripeCustomer: false, currentPeriodEnd: null },
 }
 const stripeOff = { secretKeySet: true, secretKeyHint: 'sk_live_…0000', monthlyPrice: '', includedDrivers: '', extraDriverPrice: '', currency: 'usd', price: null, billingOn: false }
-const jobs = [['home'], ['signup'], ['terms'], ['invite'], ['billing', 'trial'], ['billing', 'active'], ['billing', 'ended'], ['stripe'], ['stripe', 'error'], ['stripe', 'on']]
+const jobs = [['home'], ['signup'], ['terms'], ['invite'], ['invite', 'open'], ['billing', 'trial'], ['billing', 'active'], ['billing', 'ended'], ['stripe'], ['stripe', 'error'], ['stripe', 'on']]
 const browser = await chromium.launch()
 for (const [size, viewport] of [['phone', { width: 390, height: 844 }], ['computer', { width: 1280, height: 900 }]]) {
   for (const [name, kind = ''] of jobs) {
@@ -27,6 +27,10 @@ for (const [size, viewport] of [['phone', { width: 390, height: 844 }], ['comput
       return json({})
     })
     await page.goto(`http://localhost:3000/shots/${name}`, { waitUntil: 'networkidle' })
+    if (kind === 'open') {
+      await page.getByRole('button', { name: 'Add another' }).click()
+      await page.getByLabel('Choose role for invite 2').click()
+    }
     if (kind === 'error') {
       await page.getByLabel('Drivers included').fill('')
       await page.getByRole('button', { name: 'Save' }).click()
