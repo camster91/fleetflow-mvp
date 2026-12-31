@@ -144,16 +144,16 @@ export default function InvitePage() {
                 <label className="block text-sm font-medium text-slate-700 mb-3">Email Addresses</label>
                 <div className="space-y-3">
                   {invites.map((invite, index) => (
-                    <div key={index} className="flex gap-3">
-                      <div className="flex-1 relative">
-                        <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                    <div key={index} className="flex flex-wrap items-end gap-3 sm:flex-nowrap">
+                      <div className="w-full min-w-0 sm:w-auto sm:flex-1">
                         <Input
                           label={`Invite ${index + 1} email address`}
                           type="email"
                           placeholder="colleague@company.com"
                           value={invite.email}
                           onChange={(e) => updateInvite(index, { email: e.target.value })}
-                          className="pl-10"
+                          iconLeft={<Mail size={18} />}
+                          fullWidth
                         />
                       </div>
 
@@ -162,7 +162,7 @@ export default function InvitePage() {
                           type="button"
                           aria-label={`Choose role for invite ${index + 1}`}
                           onClick={() => setShowRoleDropdown(showRoleDropdown === index ? null : index)}
-                          className="h-full px-4 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-2"
+                          className="min-h-11 px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-2"
                         >
                           {roles.find((r) => r.value === invite.role)?.label}
                           <ChevronDown className="h-4 w-4" />
@@ -175,7 +175,7 @@ export default function InvitePage() {
                               onClick={() => setShowRoleDropdown(null)}
                               aria-hidden="true"
                             />
-                            <div className="absolute right-0 mt-1 w-56 bg-white rounded-lg shadow-lg border border-slate-200 z-50 py-1">
+                            <div className="absolute left-0 mt-1 w-56 sm:left-auto sm:right-0 bg-white rounded-lg shadow-lg border border-slate-200 z-50 py-1">
                               {roles.map((role) => (
                                 <button
                                   type="button"

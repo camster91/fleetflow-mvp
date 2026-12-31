@@ -39,7 +39,7 @@ function summary(billing: Billing): { title: string; detail: string } {
       const days = billing.trialDaysLeft === 1 ? '1 day' : `${billing.trialDaysLeft} days`
       return {
         title: `Free trial: ${days} left`,
-        detail: `Your trial ends on ${day(billing.trialEndsAt)}.${billing.price ? ` After that it's ${billing.price}.${totalNow(billing)}` : ''} Subscribe any time; you keep the rest of your free days.`,
+        detail: `Your trial ends on ${day(billing.trialEndsAt)}.${billing.price ? ` After that it’s ${billing.price}.${totalNow(billing)}` : ''} Subscribe any time; you keep the rest of your free days.`,
       }
     }
     case 'active':
