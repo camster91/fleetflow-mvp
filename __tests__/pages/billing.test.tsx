@@ -17,7 +17,7 @@ function show(billing: object) {
 it('says what the plan costs and what this team comes to during the trial', async () => {
   show({ state: 'trial', trialDaysLeft: 9, price, drivers: 5, monthlyTotal: '$47 USD/month', canManage: true })
   expect(await screen.findByText('Free trial: 9 days left')).toBeInTheDocument()
-  expect(screen.getByText(/After that it's \$29 USD\/month with 3 drivers, plus \$9/)).toHaveTextContent(
+  expect(screen.getByText(/After that it’s \$29 USD\/month with 3 drivers, plus \$9/)).toHaveTextContent(
     'With your 5 drivers, that’s $47 USD/month.'
   )
   expect(screen.getByText(/it changes your next bill/)).toHaveTextContent('Office users are free.')
