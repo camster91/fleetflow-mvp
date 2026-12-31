@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { Bot, ClipboardList, Gauge, PackageCheck, Smartphone, Truck } from 'lucide-react'
 import { Footer } from '../components/marketing/Footer'
 import { Navbar } from '../components/marketing/Navbar'
+import { planLine } from '../lib/planLine'
 
 /** The three things a new business does to plan its first delivery. Each step is what the app really asks for. */
 const steps = [
@@ -66,7 +67,7 @@ export const getServerSideProps: GetServerSideProps<HomeProps> = async () => {
 }
 
 export default function HomePage({ price = null }: HomeProps) {
-  const plan = price ? `Free for 14 days, then ${price}.` : 'Free 14-day trial.'
+  const plan = planLine(price)
   return (
     <>
       <Head>

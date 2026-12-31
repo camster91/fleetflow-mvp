@@ -60,7 +60,7 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthLayout title="Welcome Back" subtitle="Sign in to manage your fleet operations">
+    <AuthLayout title="Welcome Back" subtitle="Sign in to see today's deliveries">
       <Head>
         <title>Sign in | Stopline</title>
       </Head>
