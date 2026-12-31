@@ -1,0 +1,24 @@
+name: Price page pictures (temporary)
+on:
+  push:
+    branches: [temp/price-page-pictures]
+permissions:
+  contents: read
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npx next dev -p 3000 > next.log 2>&1 &
+          for i in $(seq 1 45); do curl -sf localhost:3000/shots/terms -o /dev/null && break; sleep 2; done
+          node shots.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pictures, path: shots-out, retention-days: 3 }
