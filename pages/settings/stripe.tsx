@@ -98,18 +98,18 @@ export default function StripeSettingsPage() {
       <PageHeader title="Stripe" subtitle="The paid plan every business moves to after its 14-day free trial." />
 
       <div className="max-w-2xl space-y-6">
-        {forbidden && <p className="text-sm text-slate-600">Only the Stopline owner can see this page.</p>}
+        {forbidden && <p className="text-slate-600">Only the Stopline owner can see this page.</p>}
         {error && !error.field && (
-          <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+          <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-red-700">
             {error.message}
           </p>
         )}
-        {!settings && !forbidden && !error && <p className="text-sm text-slate-600">Loading…</p>}
+        {!settings && !forbidden && !error && <p className="text-slate-600">Loading…</p>}
 
         {settings && (
           <>
             <p
-              className={`rounded-lg px-4 py-3 text-sm ${settings.billingOn ? 'bg-emerald-50 text-emerald-900' : 'bg-slate-100 text-slate-700'}`}
+              className={`rounded-2xl px-4 py-3 ${settings.billingOn ? 'bg-[#e2f8c8] text-deep' : 'bg-slate-100 text-slate-700'}`}
             >
               {settings.billingOn
                 ? `Billing is on. New businesses get 14 days free, then ${settings.price}.`
@@ -118,7 +118,7 @@ export default function StripeSettingsPage() {
                   : 'Billing is off, so nothing is blocked. Save your Stripe key and prices to turn it on. Stopline sets up the rest in Stripe for you.'}
             </p>
 
-            <form onSubmit={save} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5" noValidate>
+            <form onSubmit={save} className="space-y-4 rounded-[22px] bg-tint p-5 sm:p-7" noValidate>
               <Input
                 label="Secret key"
                 type="password"
@@ -126,11 +126,10 @@ export default function StripeSettingsPage() {
                 fullWidth
                 value={form.stripeSecretKey}
                 onChange={(e) => setForm({ ...form, stripeSecretKey: e.target.value })}
-                placeholder={settings.secretKeyHint ? `Saved (${settings.secretKeyHint})` : 'sk_live_…'}
                 helperText={
                   settings.secretKeySet
-                    ? 'Leave blank to keep the saved key.'
-                    : 'In Stripe, open Developers > API keys and copy the secret key.'
+                    ? `A key is saved${settings.secretKeyHint ? ` (${settings.secretKeyHint})` : ''}. Leave this empty to keep it.`
+                    : 'In Stripe, open Developers > API keys and copy the secret key. It starts with sk_.'
                 }
                 error={fieldError('stripeSecretKey')}
               />

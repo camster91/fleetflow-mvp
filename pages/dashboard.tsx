@@ -1,45 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSession } from '@/lib/session'
 import { DashboardLayout } from '@/components/layouts/DashboardLayout'
-import AdminDashboard from '@/components/role-dashboards/AdminDashboard'
-import DispatchDashboard from '@/components/role-dashboards/DispatchDashboard'
 import DriverDashboard from '@/components/role-dashboards/DriverDashboard'
 import MaintenanceDashboard from '@/components/role-dashboards/MaintenanceDashboard'
+import TodayBoard from '@/components/role-dashboards/TodayBoard'
 import { resolveDashboardRole, type DashboardRole } from '@/lib/dashboardRoles'
 import { dashboardContractSchema, type DashboardToday } from '@/lib/dashboardContract'
-import {
-  CommandShell,
-  Exceptions,
-  FleetTotals,
-  type CommandCentreData,
-  type CommandCentreProps,
-} from '@/components/role-dashboards/CommandCentre'
+import type { CommandCentreData } from '@/components/role-dashboards/CommandCentre'
 
+const REFRESH_MS = 30_000
 const EMPTY: CommandCentreData = { vehicles: [], deliveries: [], maintenance: [] }
-
-function ViewerDashboard({
-  vehicles,
-  deliveries,
-  maintenance,
-  partial,
-  retry,
-  totals,
-  availability,
-  restricted,
-}: CommandCentreProps) {
-  return (
-    <CommandShell
-      title="Fleet overview"
-      partial={partial}
-      retry={retry}
-      availability={availability}
-      restricted={restricted}
-    >
-      <Exceptions deliveries={deliveries} maintenance={maintenance} availability={availability} />
-      <FleetTotals totals={totals} restricted={restricted} />
-    </CommandShell>
-  )
-}
 
 export default function Dashboard() {
   const { status } = useSession()
@@ -47,8 +17,6 @@ export default function Dashboard() {
   const [data, setData] = useState(EMPTY)
   const [loading, setLoading] = useState(true)
   const [partial, setPartial] = useState(false)
-  const [decisions, setDecisions] = useState<string[]>([])
-  const [actions, setActions] = useState<Array<{ label: string; href: string }>>([])
   const [availability, setAvailability] = useState({ vehicles: false, deliveries: false, maintenance: false })
   const [restricted, setRestricted] = useState({ vehicles: false, deliveries: false, maintenance: false })
   const [totals, setTotals] = useState<Record<'vehicles' | 'deliveries' | 'maintenance', number | null>>({
@@ -64,16 +32,22 @@ export default function Dashboard() {
     requestGeneration.current++
     activeRequest.current?.abort()
   }, [])
-  const load = useCallback(async () => {
+  // A refresh in the background keeps the page as it was when the connection drops for a moment.
+  const load = useCallback(async ({ background = false } = {}) => {
     const generation = ++requestGeneration.current
     activeRequest.current?.abort()
     const controller = new AbortController()
     activeRequest.current = controller
-    setLoading(true)
-    setError(false)
+    if (!background) {
+      setLoading(true)
+      setError(false)
+    }
     try {
       const response = await fetch('/api/dashboard/context', { signal: controller.signal })
-      if (!response.ok) throw new Error('denied')
+      if (!response.ok) {
+        if (background && ![401, 403].includes(response.status)) return
+        throw new Error('denied')
+      }
       const body = dashboardContractSchema.parse(await response.json())
       if (controller.signal.aborted || generation !== requestGeneration.current) return
       const rawRole = typeof body?.role === 'string' ? body.role.trim().toUpperCase() : ''
@@ -94,9 +68,7 @@ export default function Dashboard() {
         throw new Error('invalid')
       const sources = body.sources
       setRole(resolveDashboardRole(rawRole))
-      setDecisions(body.decisions)
       setToday(body.today ?? null)
-      setActions(body.actions)
       setData({
         vehicles: sources.vehicles.items as unknown as CommandCentreData['vehicles'],
         deliveries: sources.deliveries.items as unknown as CommandCentreData['deliveries'],
@@ -128,32 +100,49 @@ export default function Dashboard() {
       setLoading(false)
     } catch (error) {
       if (controller.signal.aborted || generation !== requestGeneration.current) return
+      // Only a clear "no" replaces the page. A lost connection or a wifi sign-in page does not.
+      if (background && !(error instanceof Error && error.message === 'denied')) return
       setRole(null)
       setError(true)
       setLoading(false)
     }
   }, [])
+  const retry = useCallback(() => void load(), [load])
+  const refresh = useCallback(() => load({ background: true }), [load])
   useEffect(() => {
     if (status === 'authenticated') void load()
     return cancelActiveRequest
   }, [cancelActiveRequest, load, status])
+  // Keep the day current while it is on screen, and catch up when someone comes back to it.
+  useEffect(() => {
+    if (!role) return
+    const poll = () => {
+      if (!document.hidden) void refresh()
+    }
+    const timer = setInterval(poll, REFRESH_MS)
+    document.addEventListener('visibilitychange', poll)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', poll)
+    }
+  }, [role, refresh])
   if ((loading && !role) || status === 'loading')
     return (
       <DashboardLayout>
         <div role="status" aria-live="polite" className="p-6">
-          Loading your dashboard…
+          Loading your day…
         </div>
       </DashboardLayout>
     )
   if (status !== 'authenticated' || error || !role)
     return (
       <DashboardLayout>
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-5">
-          <h1 className="font-semibold">Unable to open this workspace dashboard</h1>
-          <p className="mt-1 text-sm">Your workspace access could not be verified.</p>
+        <div role="alert" className="max-w-lg rounded-2xl bg-red-50 p-6">
+          <h1 className="text-xl font-bold">Your day can’t be opened</h1>
+          <p className="mt-1">We couldn’t check your access to this business. Try again, or sign out and back in.</p>
           {status === 'authenticated' && (
-            <button onClick={load} className="mt-4 min-h-[44px] rounded-lg border px-4">
-              Retry
+            <button onClick={() => void load()} className="mt-4 min-h-11 font-semibold underline underline-offset-4">
+              Try again
             </button>
           )}
         </div>
@@ -162,9 +151,8 @@ export default function Dashboard() {
   const props = {
     ...data,
     partial,
-    retry: load,
-    decisions,
-    actions,
+    retry,
+    refresh,
     availability,
     restricted,
     totals,
@@ -172,16 +160,12 @@ export default function Dashboard() {
   }
   return (
     <DashboardLayout>
-      {role === 'admin' ? (
-        <AdminDashboard {...props} />
-      ) : role === 'dispatcher' ? (
-        <DispatchDashboard {...props} />
-      ) : role === 'maintenance' ? (
+      {role === 'maintenance' ? (
         <MaintenanceDashboard {...props} />
       ) : role === 'driver' ? (
         <DriverDashboard {...props} />
       ) : (
-        <ViewerDashboard {...props} />
+        <TodayBoard {...props} canManage={role !== 'viewer'} canInvite={role === 'admin'} />
       )}
     </DashboardLayout>
   )

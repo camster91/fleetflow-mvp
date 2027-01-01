@@ -7,14 +7,12 @@ export default function Document() {
   return (
     <Html lang="en">
       <Head>
-        {/* Preconnect to Google Fonts */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-
-        {/* Inter Font */}
         <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
-          rel="stylesheet"
+          rel="preload"
+          href="/fonts/familjen-grotesk-latin.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
         />
 
         {/* Favicon */}
@@ -29,8 +27,8 @@ export default function Document() {
         <link rel="manifest" href="/manifest.json" />
 
         {/* Theme Color */}
-        <meta name="theme-color" content="#123C36" />
-        <meta name="msapplication-TileColor" content="#123C36" />
+        <meta name="theme-color" content="#0c2f29" />
+        <meta name="msapplication-TileColor" content="#0c2f29" />
 
         {/* Open Graph / Social Media (og:type, title and description come from _app and each page) */}
         <meta property="og:site_name" content="Stopline" />
@@ -43,7 +41,7 @@ export default function Document() {
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:image" content={`${base}/brand/twitter-card.png`} />
       </Head>
-      <body className="font-sans antialiased bg-slate-50">
+      <body className="font-sans antialiased bg-white">
         <Main />
         <NextScript />
       </body>

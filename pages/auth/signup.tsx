@@ -2,7 +2,6 @@ import { useState } from 'react'
 import type { GetServerSideProps } from 'next'
 import Head from 'next/head'
 import Link from 'next/link'
-import { AlertCircle } from 'lucide-react'
 import { AuthLayout } from '../../components/layouts/AuthLayout'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
@@ -51,21 +50,18 @@ export default function SignUpPage({ price = null }: SignUpProps) {
   }
 
   return (
-    <AuthLayout title="Get started" subtitle="Set up your delivery team in a minute">
+    <AuthLayout>
       <Head>
         <title>Create your account | Stopline</title>
       </Head>
-      <div className="text-center mb-8">
-        <h2 className="text-2xl font-bold text-slate-900">Create your account</h2>
-        <p className="mt-2 text-sm text-slate-600">{planLine(price)}</p>
-      </div>
+      <h1 className="text-5xl font-bold leading-none tracking-[-0.045em]">Create your account</h1>
+      <p className="mb-7 mt-3 text-lg text-slate-600">{planLine(price)}</p>
 
       <form onSubmit={submit} className="space-y-5">
         {error && (
-          <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start space-x-3">
-            <AlertCircle className="h-5 w-5 text-red-600 mt-0.5 shrink-0" />
-            <p className="text-sm text-red-800">{error}</p>
-          </div>
+          <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 font-medium text-late">
+            {error}
+          </p>
         )}
         <Input fullWidth label="Your name" {...field('name')} autoComplete="name" maxLength={100} required />
         <Input
@@ -80,7 +76,8 @@ export default function SignUpPage({ price = null }: SignUpProps) {
         <Input fullWidth label="Email address" type="email" {...field('email')} autoComplete="username" required />
         <Input
           fullWidth
-          label="Password (at least 10 characters)"
+          label="Password"
+          helperText="At least 10 characters."
           type="password"
           {...field('password')}
           autoComplete="new-password"
@@ -91,22 +88,22 @@ export default function SignUpPage({ price = null }: SignUpProps) {
         <Button type="submit" variant="primary" fullWidth size="lg" loading={loading}>
           Create account
         </Button>
-        <p className="text-center text-sm text-slate-600">
+        <p className="text-slate-600">
           By creating an account, you agree to our{' '}
-          <Link href="/terms" className="font-semibold text-emerald-800 hover:underline">
+          <Link href="/terms" className="font-semibold text-deep underline underline-offset-4">
             Terms
           </Link>
           . Our{' '}
-          <Link href="/privacy" className="font-semibold text-emerald-800 hover:underline">
+          <Link href="/privacy" className="font-semibold text-deep underline underline-offset-4">
             Privacy
           </Link>{' '}
           page says how we handle your data.
         </p>
       </form>
 
-      <p className="mt-8 text-center text-sm text-slate-600">
+      <p className="mt-8 text-lg text-slate-600">
         Already have an account?{' '}
-        <Link href="/auth/login" className="font-semibold text-emerald-800 hover:underline">
+        <Link href="/auth/login" className="font-semibold text-deep underline underline-offset-4">
           Sign in
         </Link>
       </p>

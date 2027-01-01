@@ -73,28 +73,28 @@ export default function SetPasswordPage() {
         : 'Choose a new password'
 
   return (
-    <AuthLayout title="Stopline" subtitle="Your fleet, organized">
+    <AuthLayout>
       {linkError ? (
-        <div className="text-center" role="alert">
-          <h2 className="text-2xl font-bold text-slate-900">This link doesn’t work</h2>
-          <p className="mt-2 mb-6 text-sm text-slate-600">{linkError}</p>
-          <Link href="/auth/login" className="font-medium text-emerald-800 underline">
+        <div role="alert">
+          <h1 className="text-5xl font-bold leading-none tracking-[-0.045em]">This link doesn’t work</h1>
+          <p className="mb-6 mt-3 text-lg text-slate-600">{linkError}</p>
+          <Link href="/auth/login" className="font-semibold text-deep underline underline-offset-4">
             Go to sign in
           </Link>
         </div>
       ) : !info ? (
-        <p role="status" className="text-center text-slate-600">
+        <p role="status" className="text-lg text-slate-600">
           Checking your link…
         </p>
       ) : (
         <>
-          <div className="text-center mb-8">
-            <h2 className="text-2xl font-bold text-slate-900">{heading}</h2>
-            {info.email && <p className="mt-2 text-sm text-slate-600">For {info.email}</p>}
+          <div className="mb-7">
+            <h1 className="text-5xl font-bold leading-none tracking-[-0.045em]">{heading}</h1>
+            {info.email && <p className="mt-3 text-lg text-slate-600">For {info.email}</p>}
           </div>
           <form onSubmit={submit} className="space-y-5">
             {error && (
-              <p role="alert" className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-800">
+              <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 font-medium text-late">
                 {error}
               </p>
             )}
@@ -124,7 +124,8 @@ export default function SetPasswordPage() {
             )}
             <Input
               fullWidth
-              label="Password (at least 10 characters)"
+              label="Password"
+              helperText="At least 10 characters."
               type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}

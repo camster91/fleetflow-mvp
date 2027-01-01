@@ -15,7 +15,7 @@ export interface NotificationOptions {
 // Default options
 const defaultOptions: NotificationOptions = {
   duration: 4000,
-  position: 'top-right',
+  position: 'bottom-center',
 }
 
 // Notification service

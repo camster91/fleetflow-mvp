@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 
 // Roles may read their primary list without being allowed to read the lookup
 // lists that only feed form pickers (drivers cannot list clients; technicians
@@ -108,8 +108,6 @@ describe('role-scoped lookup lists', () => {
         <MaintenancePage />
       </ConfirmDialogProvider>
     )
-    fireEvent.click(await screen.findByRole('button', { name: 'List' }))
-
     expect(await screen.findByText('Brake inspection')).toBeInTheDocument()
     await waitFor(() => expect(toast.error).not.toHaveBeenCalled())
   })

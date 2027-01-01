@@ -20,11 +20,10 @@ describe('settings API integrity controls', () => {
     expect(profile).toContain('return { user: safeUser, prefs }')
   })
 
-  it('keeps unsupported avatar writes visibly disabled', () => {
+  it('offers no photo upload, because photos cannot be saved', () => {
     const page = read('pages/settings/profile.tsx')
 
     expect(page).not.toContain('body: JSON.stringify({ image: dataUrl })')
-    expect(page).toContain('Profile photo uploads are not yet available.')
-    expect(page).toContain('Upload coming soon')
+    expect(page).not.toMatch(/photo|upload/i)
   })
 })

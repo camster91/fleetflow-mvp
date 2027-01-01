@@ -5,7 +5,7 @@ import { useRouter } from 'next/router'
 import { signIn } from '@/lib/session'
 import { safeCallbackPath } from '@/lib/safeRedirect'
 import { SUPPORT_EMAIL } from '@/lib/support'
-import { AlertCircle, ArrowLeft, Lock, Mail } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { AuthLayout } from '../../components/layouts/AuthLayout'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
@@ -60,25 +60,19 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthLayout title="Welcome Back" subtitle="Sign in to see today's deliveries">
+    <AuthLayout>
       <Head>
         <title>Sign in | Stopline</title>
       </Head>
-      <div className="text-center mb-8">
-        <h2 className="text-2xl font-bold text-slate-900">
-          {needsCode ? 'Two-factor authentication' : 'Sign in to your account'}
-        </h2>
-        {needsCode && (
-          <p className="mt-2 text-sm text-slate-600">Enter the code from your authenticator app or a backup code.</p>
-        )}
-      </div>
+      <h1 className="mb-7 text-5xl font-bold leading-none tracking-[-0.045em]">
+        {needsCode ? 'One more step' : 'Sign in'}
+      </h1>
 
       <form onSubmit={needsCode ? submitCode : submitPassword} className="space-y-5">
         {error && (
-          <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start space-x-3">
-            <AlertCircle className="h-5 w-5 text-red-600 mt-0.5 shrink-0" />
-            <p className="text-sm text-red-800">{error}</p>
-          </div>
+          <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 font-medium text-late">
+            {error}
+          </p>
         )}
 
         {needsCode ? (
@@ -86,9 +80,9 @@ export default function LoginPage() {
             fullWidth
             key="code"
             label="Authenticator or backup code"
+            helperText="Six digits from the app, or one of the backup codes you saved."
             value={code}
             onChange={(event) => setCode(event.target.value)}
-            placeholder="123456 or 1234-5678-9012"
             autoComplete="one-time-code"
             required
           />
@@ -100,7 +94,6 @@ export default function LoginPage() {
               type="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              leftIcon={<Mail className="h-5 w-5" />}
               autoComplete="username"
               required
             />
@@ -110,7 +103,6 @@ export default function LoginPage() {
               type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              leftIcon={<Lock className="h-5 w-5" />}
               autoComplete="current-password"
               required
             />
@@ -136,15 +128,15 @@ export default function LoginPage() {
         )}
       </form>
 
-      <p className="mt-8 text-center text-sm text-slate-600">
+      <p className="mt-8 text-lg text-slate-600">
         New to Stopline?{' '}
-        <Link href="/auth/signup" className="font-semibold text-emerald-800 hover:underline">
+        <Link href="/auth/signup" className="font-semibold text-deep underline underline-offset-4">
           Create an account
         </Link>
       </p>
-      <p className="mt-3 text-center text-xs text-slate-500">
+      <p className="mt-3 text-slate-500">
         Joining a team or forgot your password? Ask your team’s owner for a link. If you’re the owner, email{' '}
-        <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-emerald-800 hover:underline">
+        <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-deep underline underline-offset-4">
           {SUPPORT_EMAIL}
         </a>
         .

@@ -41,13 +41,11 @@ export function WorkspaceSwitcher() {
     else setSwitching(false)
   }
 
-  if (loading) {
-    return <div className="h-9 w-40 animate-pulse rounded-lg bg-slate-100" aria-label="Loading workspaces" />
-  }
+  if (loading || workspaces.length === 0) return null
 
-  if (workspaces.length === 0) {
-    return <span className="hidden sm:inline text-sm text-slate-500">Personal workspace</span>
-  }
+  // One business: its name is enough. The picker is for people who work with several.
+  if (workspaces.length === 1)
+    return <p className="truncate text-blue-200 lg:px-2.5 lg:text-base">{workspaces[0].name}</p>
 
   return (
     <select
@@ -55,12 +53,12 @@ export function WorkspaceSwitcher() {
       value={activeTeamId}
       disabled={switching}
       onChange={(event) => selectWorkspace(event.target.value)}
-      className="max-w-44 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-blue-500 focus:outline-hidden focus:ring-2 focus:ring-blue-200 disabled:opacity-60"
+      className="min-h-11 w-full max-w-44 rounded-xl border-0 bg-white px-3 text-base text-slate-900 disabled:opacity-60 lg:max-w-none"
     >
-      {workspaces.length > 1 && !activeTeamId && <option value="">Select workspace</option>}
+      {!activeTeamId && <option value="">Select workspace</option>}
       {workspaces.map((workspace) => (
         <option key={workspace.id} value={workspace.id}>
-          {workspace.name} ({workspace.role.toLowerCase()})
+          {workspace.name}
         </option>
       ))}
     </select>

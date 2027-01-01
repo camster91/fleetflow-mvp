@@ -1,110 +1,57 @@
-import React from 'react'
+import type { ReactNode } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 
 interface AuthLayoutProps {
-  children: React.ReactNode
+  children: ReactNode
+  /** Said over the picture on a computer. */
   title?: string
   subtitle?: string
 }
 
-export const AuthLayout: React.FC<AuthLayoutProps> = ({
+/** Sign-in and sign-up: the form, next to the picture from the home page where there is room for it. */
+export function AuthLayout({
   children,
-  title = 'Stopline',
-  subtitle = 'Delivery dispatch for small businesses.',
-}) => {
+  title = 'Plan today’s deliveries. Send each driver their stops.',
+  subtitle,
+}: AuthLayoutProps) {
   return (
-    <div className="min-h-screen bg-slate-50 flex">
-      {/* Left Side - Branding */}
-      <div className="hidden lg:flex lg:w-1/2 xl:w-5/12 bg-linear-to-br from-emerald-950 via-emerald-900 to-teal-800 relative overflow-hidden">
-        {/* Background Pattern */}
-        <div className="absolute inset-0 opacity-10">
-          <svg className="h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
-            <defs>
-              <pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse">
-                <path d="M 10 0 L 0 0 0 10" fill="none" stroke="white" strokeWidth="0.5" />
-              </pattern>
-            </defs>
-            <rect width="100" height="100" fill="url(#grid)" />
-          </svg>
-        </div>
-
-        {/* Decorative Circles */}
-        <div className="absolute top-20 left-20 w-64 h-64 bg-white/5 rounded-full blur-3xl" />
-        <div className="absolute bottom-20 right-10 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl" />
-
-        {/* Content */}
-        <div className="relative z-10 flex flex-col justify-between p-12 text-white">
-          {/* Logo */}
-          <div>
-            <Link href="/" className="flex items-center group">
-              <Image
-                src="/brand/logo/logo-horizontal-dark.svg"
-                alt="Stopline"
-                width={200}
-                height={40}
-                className="h-10 w-auto"
-              />
-            </Link>
-          </div>
-
-          {/* Main Content */}
-          <div className="space-y-8">
-            <div>
-              <h1 className="text-4xl xl:text-5xl font-bold leading-tight">{title}</h1>
-              <p className="mt-4 text-xl text-blue-100">{subtitle}</p>
-            </div>
-
-            {/* Feature List */}
-            <div className="space-y-4">
-              {[
-                'Plan stops and pick a driver',
-                'Drivers see their stops on their phone',
-                'See what is on the road, delivered or running late',
-                'Keep track of vans and when they need service',
-              ].map((feature, index) => (
-                <div key={index} className="flex items-center space-x-3">
-                  <div className="h-6 w-6 rounded-full bg-emerald-500/20 flex items-center justify-center">
-                    <svg className="h-4 w-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                  </div>
-                  <span className="text-blue-50">{feature}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Footer */}
-          <div className="text-sm text-blue-200">
-            <p>© 2026 Stopline. All rights reserved.</p>
-          </div>
+    <div className="grid min-h-dvh bg-white lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <div
+        className="relative hidden flex-col justify-between bg-deep bg-cover bg-[position:72%_60%] p-12 text-white lg:flex"
+        style={{
+          backgroundImage: 'linear-gradient(#0a1f1b99, #0a1f1b40 35%, #0a1f1bd9), url(/site/load.webp)',
+        }}
+      >
+        <Link href="/">
+          <Image
+            src="/brand/logo/logo-horizontal-dark.svg"
+            alt="Stopline"
+            width={200}
+            height={40}
+            className="h-10 w-auto"
+          />
+        </Link>
+        <div>
+          <p className="max-w-md text-balance text-5xl font-bold leading-none tracking-[-0.045em]">{title}</p>
+          {subtitle && <p className="mt-4 text-xl text-blue-100">{subtitle}</p>}
         </div>
       </div>
 
-      {/* Right Side - Form */}
-      <div className="flex-1 flex flex-col">
-        {/* Mobile Header */}
-        <div className="lg:hidden flex items-center justify-between p-4 border-b border-slate-200 bg-white">
-          <Link href="/" className="flex items-center">
+      <div className="flex min-w-0 flex-col">
+        <div className="p-5 lg:hidden">
+          <Link href="/" className="inline-block">
             <Image
               src="/brand/logo/logo-horizontal.svg"
               alt="Stopline"
-              width={140}
-              height={28}
-              className="h-7 w-auto"
+              width={160}
+              height={32}
+              className="h-9 w-auto"
             />
           </Link>
         </div>
-
-        {/* Form Container */}
-        <div className="flex-1 flex items-center justify-center p-4 sm:p-8 lg:p-12">
+        <div className="flex flex-1 items-center justify-center px-5 pb-10 pt-4 sm:px-8 lg:p-12">
           <div className="w-full max-w-md">{children}</div>
-        </div>
-
-        {/* Mobile Footer */}
-        <div className="lg:hidden p-4 text-center text-sm text-slate-500 border-t border-slate-200">
-          <p>© 2026 Stopline</p>
         </div>
       </div>
     </div>

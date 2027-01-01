@@ -27,13 +27,14 @@ export default function App({ Component, pageProps }: AppProps) {
 
           {/* PWA */}
           <link rel="manifest" href="/manifest.json" />
-          <meta name="theme-color" content="#123C36" />
+          <meta name="theme-color" content="#0c2f29" />
         </Head>
 
         <Component {...pageProps} />
 
         <Toaster
-          position="top-right"
+          position="bottom-center"
+          containerStyle={{ bottom: 92 }}
           gutter={10}
           toastOptions={{
             duration: 4000,
@@ -41,9 +42,9 @@ export default function App({ Component, pageProps }: AppProps) {
             style: {
               background: '#102421',
               color: '#f4f8f7',
-              borderRadius: '0.75rem',
-              padding: '0.875rem 1rem',
-              fontSize: '0.875rem',
+              borderRadius: '1.5rem',
+              padding: '0.5rem 0.75rem 0.5rem 1.25rem',
+              fontSize: '1.0625rem',
               border: '1px solid rgba(255,255,255,0.08)',
               boxShadow: '0 16px 40px -24px rgb(8 43 39 / 0.45)',
             },

@@ -1,53 +1,36 @@
 import { useRouter } from 'next/router'
-import { AlertCircle, XCircle, Shield, Lock } from 'lucide-react'
 import Link from 'next/link'
 import { AuthLayout } from '../../components/layouts/AuthLayout'
-import { Button } from '../../components/ui/Button'
+import { SUPPORT_EMAIL } from '../../lib/support'
 
-const errorMessages: Record<
-  string,
-  { title: string; message: string; icon: React.ReactNode; action?: string; actionHref?: string }
-> = {
+const errorMessages: Record<string, { title: string; message: string }> = {
   default: {
-    title: 'Authentication Error',
-    message: 'An error occurred during authentication. Please try again.',
-    icon: <XCircle className="h-8 w-8 text-red-600" />,
+    title: 'Sign-in didn’t work',
+    message: 'Something went wrong on the way in. Please try again.',
   },
   Configuration: {
-    title: 'Server Error',
-    message: 'There is a problem with the server configuration. Please contact support.',
-    icon: <AlertCircle className="h-8 w-8 text-red-600" />,
+    title: 'Something is wrong on our side',
+    message: 'Please try again in a few minutes, or email us.',
   },
   AccessDenied: {
-    title: 'Access Denied',
-    message: 'You do not have permission to access this resource.',
-    icon: <Shield className="h-8 w-8 text-amber-600" />,
+    title: 'You can’t open this',
+    message: 'Your account isn’t allowed in here. Ask your team’s owner.',
   },
   CredentialsSignin: {
-    title: 'Invalid Credentials',
+    title: 'That didn’t match',
     message: 'The email or password is incorrect. Please try again.',
-    icon: <Lock className="h-8 w-8 text-red-600" />,
-    action: 'Try Again',
-    actionHref: '/auth/login',
   },
   AccountNotFound: {
-    title: 'Account Not Found',
-    message: 'No account found with this email address. Ask your team’s owner for an invitation.',
-    icon: <AlertCircle className="h-8 w-8 text-amber-600" />,
-    action: 'Back to Login',
-    actionHref: '/auth/login',
+    title: 'No account with that email',
+    message: 'Ask your team’s owner for an invitation.',
   },
   AccountLocked: {
-    title: 'Account Locked',
-    message: 'Your account has been temporarily locked due to too many failed login attempts. Please try again later.',
-    icon: <Lock className="h-8 w-8 text-red-600" />,
-    action: 'Contact Support',
-    actionHref: '/auth/login',
+    title: 'Too many tries',
+    message: 'Your account is locked for a little while. Please try again later.',
   },
   Callback: {
-    title: 'Callback Error',
-    message: 'Error processing authentication callback. Please try again.',
-    icon: <AlertCircle className="h-8 w-8 text-red-600" />,
+    title: 'Sign-in didn’t finish',
+    message: 'Please try again.',
   },
 }
 
@@ -59,39 +42,22 @@ export default function AuthErrorPage() {
   const errorData = errorMessages[errorKey]
 
   return (
-    <AuthLayout title={errorData.title} subtitle="Authentication Error">
-      <div className="text-center py-8">
-        <div className="mx-auto w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mb-4">
-          {errorData.icon}
-        </div>
-
-        <h2 className="text-xl font-semibold text-slate-900 mb-2">{errorData.title}</h2>
-
-        <p className="text-slate-600 mb-6">{errorData.message}</p>
-
-        <div className="space-y-3">
-          {errorData.action && errorData.actionHref && (
-            <Link href={errorData.actionHref}>
-              <Button variant="primary" fullWidth>
-                {errorData.action}
-              </Button>
-            </Link>
-          )}
-
-          <Link href="/auth/login">
-            <Button variant="outline" fullWidth>
-              Back to Login
-            </Button>
-          </Link>
-        </div>
-
-        <p className="mt-6 text-xs text-slate-500">
-          Need help?{' '}
-          <Link href="/auth/login" className="text-blue-900 hover:underline">
-            Contact Support
-          </Link>
-        </p>
-      </div>
+    <AuthLayout>
+      <h1 className="text-5xl font-bold leading-none tracking-[-0.045em]">{errorData.title}</h1>
+      <p className="mb-7 mt-3 text-lg text-slate-600">{errorData.message}</p>
+      <Link
+        href="/auth/login"
+        className="inline-flex min-h-14 items-center rounded-full bg-go px-7 text-xl font-semibold text-deep hover:bg-go-strong"
+      >
+        Go to sign in
+      </Link>
+      <p className="mt-8 text-slate-500">
+        Need help? Email{' '}
+        <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-deep underline underline-offset-4">
+          {SUPPORT_EMAIL}
+        </a>
+        .
+      </p>
     </AuthLayout>
   )
 }

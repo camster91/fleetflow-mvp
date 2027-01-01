@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react'
 import { useSession } from '@/lib/session'
 import { useRouter } from 'next/router'
 import Image from 'next/image'
-import { Shield, Smartphone, AlertCircle, CheckCircle, Loader2, Download, LogOut } from 'lucide-react'
+import { Download } from 'lucide-react'
+import FormModal from '../../components/FormModal'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { DashboardLayout } from '../../components/layouts/DashboardLayout'
@@ -26,7 +27,6 @@ export default function SecuritySettingsPage() {
   const [settingUp2FA, setSettingUp2FA] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [copiedCode, setCopiedCode] = useState<string | null>(null)
   const [changingPassword, setChangingPassword] = useState(false)
   const [loggingOutEverywhere, setLoggingOutEverywhere] = useState(false)
 
@@ -109,7 +109,7 @@ export default function SecuritySettingsPage() {
         const data = await response.json()
         throw new Error(data.error || 'Invalid code')
       }
-      setSuccess('Two-factor authentication enabled successfully!')
+      setSuccess('The sign-in code is on.')
       setShow2FAModal(false)
       setTwoFASetup(null)
       setTwoFACode('')
@@ -134,7 +134,7 @@ export default function SecuritySettingsPage() {
         const data = await response.json()
         throw new Error(data.error || 'Failed to disable 2FA')
       }
-      setSuccess('Two-factor authentication disabled successfully!')
+      setSuccess('The sign-in code is off.')
       fetchSecuritySettings()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to disable 2FA')
@@ -164,12 +164,6 @@ export default function SecuritySettingsPage() {
     }
   }
 
-  const copyToClipboard = (text: string, label: string) => {
-    navigator.clipboard.writeText(text)
-    setCopiedCode(label)
-    setTimeout(() => setCopiedCode(null), 2000)
-  }
-
   const downloadBackupCodes = () => {
     if (!twoFASetup) return
     const content = `Stopline 2FA Backup Codes\nGenerated: ${new Date().toLocaleString()}\n\n${twoFASetup.backupCodes.join('\n')}\n\nIMPORTANT: Keep these codes in a safe place. Each code can only be used once.`
@@ -177,255 +171,185 @@ export default function SecuritySettingsPage() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = 'fleetflow-backup-codes.txt'
+    a.download = 'stopline-backup-codes.txt'
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
     URL.revokeObjectURL(url)
   }
 
+  const closeSetup = () => {
+    setShow2FAModal(false)
+    setTwoFASetup(null)
+    setTwoFACode('')
+  }
+  const twoFactorOn = !!securitySettings?.twoFactorEnabled
+  const sectionClass = 'rounded-[22px] bg-tint p-5 sm:p-7'
+  const headingClass = 'text-2xl font-bold tracking-tight text-slate-900'
+
   if (loading) {
     return (
-      <DashboardLayout breadcrumbs={[{ label: 'Dashboard', href: '/' }, { label: 'Settings' }, { label: 'Security' }]}>
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="h-8 w-8 text-blue-900 animate-spin" />
-        </div>
+      <DashboardLayout>
+        <PageHeader title="Security" />
+        <p role="status" className="text-slate-600">
+          Loading…
+        </p>
       </DashboardLayout>
     )
   }
 
   return (
-    <DashboardLayout breadcrumbs={[{ label: 'Dashboard', href: '/' }, { label: 'Settings' }, { label: 'Security' }]}>
-      <PageHeader title="Security Settings" subtitle="Manage your account security and authentication" />
+    <DashboardLayout>
+      <PageHeader title="Security" />
 
-      <div className="max-w-5xl">
+      <div className="grid max-w-2xl gap-6">
         {error && (
-          <div className="mb-6 bg-red-50 border border-red-200 rounded-lg p-4 flex items-start space-x-3">
-            <AlertCircle className="h-5 w-5 text-red-600 mt-0.5 shrink-0" />
-            <p className="text-sm text-red-800">{error}</p>
-          </div>
+          <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 font-medium text-late">
+            {error}
+          </p>
         )}
         {success && (
-          <div className="mb-6 bg-green-50 border border-green-200 rounded-lg p-4 flex items-start space-x-3">
-            <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 shrink-0" />
-            <p className="text-sm text-green-800">{success}</p>
-          </div>
+          <p role="status" className="rounded-2xl bg-[#e2f8c8] px-4 py-3 font-medium text-deep">
+            {success}
+          </p>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-2 space-y-6">
-            {/* 2FA */}
-            <div className="bg-white rounded-lg shadow-xs border border-slate-200 overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-200 bg-slate-50">
-                <div className="flex items-center space-x-3">
-                  <Smartphone className="h-5 w-5 text-slate-600" />
-                  <h2 className="text-lg font-semibold text-slate-900">Two-Factor Authentication</h2>
-                </div>
-              </div>
-              <div className="p-6">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="text-slate-900 font-medium">
-                      {securitySettings?.twoFactorEnabled
-                        ? 'Two-factor authentication is enabled'
-                        : 'Add an extra layer of security'}
-                    </p>
-                    <p className="text-sm text-slate-600 mt-1">
-                      {securitySettings?.twoFactorEnabled
-                        ? 'Your account is protected with an authenticator app.'
-                        : 'Require an authenticator code after your password.'}
-                    </p>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    {securitySettings?.twoFactorEnabled ? (
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                        <CheckCircle className="h-3 w-3 mr-1" />
-                        Enabled
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-800">
-                        Disabled
-                      </span>
-                    )}
-                  </div>
-                </div>
-                {!securitySettings?.twoFactorEnabled && (
-                  <Button variant="primary" onClick={start2FASetup} loading={settingUp2FA} className="mt-4">
-                    <Shield className="h-4 w-4 mr-2" />
-                    Enable 2FA
-                  </Button>
-                )}
-                {securitySettings?.twoFactorEnabled && (
-                  <form
-                    className="mt-4 space-y-3 max-w-md"
-                    onSubmit={(e) => {
-                      e.preventDefault()
-                      const form = e.currentTarget
-                      const code = (form.elements.namedItem('disableCode') as HTMLInputElement).value
-                      disable2FA(code)
-                    }}
-                  >
-                    <Input name="disableCode" label="Authenticator code" placeholder="6-digit code" required />
-                    <Button type="submit" variant="outline" loading={settingUp2FA}>
-                      Disable 2FA
-                    </Button>
-                  </form>
-                )}
-              </div>
+        <section className={sectionClass}>
+          <h2 className={headingClass}>Change password</h2>
+          <form className="mt-4 grid gap-5" onSubmit={changePassword}>
+            <Input
+              fullWidth
+              name="currentPassword"
+              label="Current password"
+              type="password"
+              autoComplete="current-password"
+              required
+            />
+            <Input
+              fullWidth
+              name="newPassword"
+              label="New password"
+              helperText="At least 10 characters."
+              type="password"
+              autoComplete="new-password"
+              minLength={10}
+              maxLength={128}
+              required
+            />
+            <div>
+              <Button type="submit" loading={changingPassword}>
+                Change password
+              </Button>
             </div>
-          </div>
+          </form>
+        </section>
 
-          <div className="space-y-6">
-            <div className="bg-white rounded-lg shadow-xs border border-slate-200 overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-200 bg-slate-50">
-                <h2 className="text-lg font-semibold text-slate-900">Change password</h2>
-              </div>
-              <form className="p-6 space-y-4" onSubmit={changePassword}>
-                <Input
-                  fullWidth
-                  name="currentPassword"
-                  label="Current password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                />
-                <Input
-                  fullWidth
-                  name="newPassword"
-                  label="New password (at least 10 characters)"
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={10}
-                  maxLength={128}
-                  required
-                />
-                <Button type="submit" variant="outline" loading={changingPassword} fullWidth>
-                  Change password
-                </Button>
-              </form>
-            </div>
-
-            <div className="bg-white rounded-lg shadow-xs border border-slate-200 overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-200 bg-slate-50">
-                <h2 className="text-lg font-semibold text-slate-900">Security Status</h2>
-              </div>
-              <div className="p-6 space-y-4">
-                <div className="flex items-center space-x-3">
-                  {securitySettings?.twoFactorEnabled ? (
-                    <>
-                      <CheckCircle className="h-5 w-5 text-green-500" />
-                      <span className="text-sm text-slate-700">2FA enabled</span>
-                    </>
-                  ) : (
-                    <>
-                      <AlertCircle className="h-5 w-5 text-amber-500" />
-                      <span className="text-sm text-slate-700">2FA not enabled</span>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-lg shadow-xs border border-slate-200 overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-200 bg-slate-50">
-                <h2 className="text-lg font-semibold text-slate-900">Sessions</h2>
-              </div>
-              <div className="p-6 space-y-4">
-                <p className="text-sm text-slate-600">
-                  Lost a device or signed in on a shared computer? End every session on every device, including this
-                  one.
-                </p>
-                <Button variant="outline" onClick={logOutEverywhere} loading={loggingOutEverywhere} fullWidth>
-                  <LogOut className="h-4 w-4 mr-2" />
-                  Log out everywhere
+        <section className={sectionClass}>
+          <h2 className={headingClass}>Sign-in code: {twoFactorOn ? 'on' : 'off'}</h2>
+          <p className="mt-1 text-slate-600">
+            {twoFactorOn
+              ? 'You sign in with your password and a code from your authenticator app.'
+              : 'Ask for a code from an authenticator app after your password, so a stolen password is not enough.'}
+          </p>
+          {twoFactorOn ? (
+            <form
+              className="mt-4 grid max-w-sm gap-4"
+              onSubmit={(event) => {
+                event.preventDefault()
+                disable2FA((event.currentTarget.elements.namedItem('disableCode') as HTMLInputElement).value)
+              }}
+            >
+              <Input
+                fullWidth
+                name="disableCode"
+                label="Authenticator code"
+                helperText="The 6 digits your app shows now."
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                required
+              />
+              <div>
+                <Button type="submit" variant="secondary" loading={settingUp2FA}>
+                  Turn off
                 </Button>
               </div>
-            </div>
-          </div>
-        </div>
+            </form>
+          ) : (
+            <Button variant="secondary" onClick={start2FASetup} loading={settingUp2FA} className="mt-4">
+              Turn on
+            </Button>
+          )}
+        </section>
+
+        <section className={sectionClass}>
+          <h2 className={headingClass}>Lost a phone or computer?</h2>
+          <p className="mt-1 text-slate-600">Sign out on every device at once, including this one.</p>
+          <Button variant="secondary" onClick={logOutEverywhere} loading={loggingOutEverywhere} className="mt-4">
+            Log out everywhere
+          </Button>
+        </section>
       </div>
 
-      {show2FAModal && twoFASetup && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg max-w-md w-full p-6 max-h-[90vh] overflow-y-auto">
-            <div className="text-center mb-6">
-              <div className="mx-auto w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mb-4">
-                <Smartphone className="h-8 w-8 text-blue-900" />
-              </div>
-              <h2 className="text-xl font-semibold text-slate-900">Set Up Two-Factor Authentication</h2>
-              <p className="text-sm text-slate-600 mt-2">Scan the QR code with your authenticator app</p>
-            </div>
-            <div className="flex justify-center mb-6">
+      <FormModal isOpen={show2FAModal && !!twoFASetup} onClose={closeSetup} title="Turn on the sign-in code">
+        {twoFASetup && (
+          <form
+            className="grid gap-6"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void verifyAndEnable2FA()
+            }}
+          >
+            <div>
+              <p className="text-lg">
+                <strong>1.</strong> Scan this with your authenticator app.
+              </p>
               <Image
                 unoptimized
                 src={twoFASetup.qrCode}
-                alt="2FA QR Code"
+                alt="QR code for your authenticator app"
                 width={192}
                 height={192}
-                className="w-48 h-48 border-4 border-white shadow-lg rounded-lg"
+                className="my-3 h-48 w-48"
               />
+              <p className="text-slate-600">Can’t scan it? Type this code into the app:</p>
+              <code className="mt-1 block break-all rounded-xl bg-tint px-3 py-2">{twoFASetup.secret}</code>
             </div>
-            <div className="bg-slate-50 rounded-lg p-4 mb-6">
-              <p className="text-sm text-slate-600 mb-2">Can&apos;t scan? Enter this code manually:</p>
-              <code className="block bg-slate-100 rounded-sm px-3 py-2 text-sm font-mono break-all">
-                {twoFASetup.secret}
-              </code>
-            </div>
-            <div className="mb-6">
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-sm font-medium text-slate-900">Backup Codes</p>
-                <Button variant="ghost" size="sm" onClick={downloadBackupCodes}>
-                  <Download className="h-4 w-4 mr-1" />
-                  Download
-                </Button>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                {twoFASetup.backupCodes.map((code, index) => (
-                  <div key={index} className="bg-slate-50 rounded-sm px-2 py-1 text-xs font-mono text-center">
+            <div>
+              <p className="text-lg">
+                <strong>2.</strong> Keep these backup codes somewhere safe. Each one works once if you lose your phone.
+              </p>
+              <div className="my-3 grid grid-cols-2 gap-1.5 font-mono">
+                {twoFASetup.backupCodes.map((code) => (
+                  <span key={code} className="rounded-lg bg-tint px-2 py-1 text-center">
                     {code}
-                  </div>
+                  </span>
                 ))}
               </div>
-              <p className="text-xs text-slate-500 mt-2">
-                Save these codes in a safe place. Each can only be used once.
+              <Button variant="outline" onClick={downloadBackupCodes} iconLeft={<Download className="h-5 w-5" />}>
+                Download the codes
+              </Button>
+            </div>
+            <Input
+              label="3. Type the code your app shows now"
+              helperText="6 digits."
+              fullWidth
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={twoFACode}
+              onChange={(event) => setTwoFACode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+            />
+            {error && (
+              <p role="alert" className="font-medium text-late">
+                {error}
               </p>
-            </div>
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-slate-700 mb-2">Enter 6-digit code from your app</label>
-              <input
-                type="text"
-                value={twoFACode}
-                onChange={(e) => setTwoFACode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="000000"
-                className="w-full px-4 py-2 text-center text-2xl font-mono tracking-widest border-2 border-slate-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                maxLength={6}
-              />
-            </div>
-            <div className="flex space-x-3">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setShow2FAModal(false)
-                  setTwoFASetup(null)
-                  setTwoFACode('')
-                }}
-                fullWidth
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                onClick={verifyAndEnable2FA}
-                loading={settingUp2FA}
-                disabled={twoFACode.length !== 6}
-                fullWidth
-              >
-                Verify & Enable
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+            )}
+            <Button type="submit" size="lg" loading={settingUp2FA} disabled={twoFACode.length !== 6}>
+              Turn on
+            </Button>
+          </form>
+        )}
+      </FormModal>
     </DashboardLayout>
   )
 }

@@ -37,8 +37,8 @@ describe('security settings: log out everywhere', () => {
     ;(confirmAction as jest.Mock).mockResolvedValue(true)
     render(<SecuritySettingsPage />)
     const button = await screen.findByRole('button', { name: /log out everywhere/i })
-    // md buttons carry the 44px minimum touch target.
-    expect(button.className).toContain('min-h-11')
+    // md buttons are 48px high, above the 44px minimum touch target.
+    expect(button.className).toContain('min-h-12')
     await userEvent.click(button)
     await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/auth/logout-all', { method: 'POST' }))
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/auth/login'))

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Check, Copy } from 'lucide-react'
-import { Card } from '../ui/Card'
 
 export interface ShareLink {
   kind: 'invite' | 'reset'
@@ -12,8 +11,10 @@ export interface ShareLink {
 export function ShareLinks({ links }: { links: ShareLink[] }) {
   const [copied, setCopied] = useState('')
   return (
-    <Card className="mb-6">
-      <h2 className="text-lg font-semibold text-slate-900">Send {links.length === 1 ? 'this link' : 'these links'}</h2>
+    <section className="mb-8 rounded-[22px] bg-tint p-5 sm:p-7">
+      <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+        Send {links.length === 1 ? 'this link' : 'these links'}
+      </h2>
       <p className="mt-1 text-sm text-slate-600">
         Text or message each link to that person only. Anyone with the link can set the password.
       </p>
@@ -31,7 +32,7 @@ export function ShareLinks({ links }: { links: ShareLink[] }) {
                   value={url}
                   aria-label={`Link for ${link.email}`}
                   onFocus={(event) => event.target.select()}
-                  className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                  className="min-w-0 flex-1 min-h-12 rounded-[14px] border-2 border-slate-300 bg-white px-3 text-base text-slate-700"
                 />
                 <button
                   type="button"
@@ -42,7 +43,7 @@ export function ShareLinks({ links }: { links: ShareLink[] }) {
                       () => undefined
                     )
                   }
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-emerald-900 px-4 text-sm font-semibold text-white hover:bg-emerald-800"
+                  className="inline-flex min-h-12 items-center gap-2 rounded-full bg-go px-5 font-semibold text-deep hover:bg-go-strong"
                 >
                   {copied === link.path ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                   {copied === link.path ? 'Copied' : 'Copy'}
@@ -52,6 +53,6 @@ export function ShareLinks({ links }: { links: ShareLink[] }) {
           )
         })}
       </ul>
-    </Card>
+    </section>
   )
 }

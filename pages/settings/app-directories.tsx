@@ -23,8 +23,8 @@ function CopyRow({ label, value }: { label: string; value: string }) {
   }
   return (
     <div className="flex items-center gap-2">
-      <span className="w-20 shrink-0 text-sm text-slate-600">{label}</span>
-      <code className="flex-1 break-all rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-800">{value}</code>
+      <span className="w-20 shrink-0 text-slate-600">{label}</span>
+      <code className="flex-1 break-all rounded-xl bg-white px-3 py-2 text-slate-800">{value}</code>
       <Button
         variant="outline"
         size="sm"
@@ -111,25 +111,25 @@ export default function AppDirectoriesPage() {
       <PageHeader title="App directories" subtitle="Get Stopline listed inside Claude and ChatGPT." />
 
       <div className="max-w-2xl space-y-6">
-        {forbidden && <p className="text-sm text-slate-600">Only the Stopline owner can see this page.</p>}
+        {forbidden && <p className="text-slate-600">Only the Stopline owner can see this page.</p>}
         {error && (
-          <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+          <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-red-700">
             {error}
           </p>
         )}
-        {!data && !forbidden && !error && <p className="text-sm text-slate-600">Loading…</p>}
+        {!data && !forbidden && !error && <p className="text-slate-600">Loading…</p>}
 
         {data && (
           <>
-            <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+            <section className="space-y-4 rounded-[22px] bg-tint p-5 sm:p-7">
               <div>
-                <h2 className="text-base font-semibold text-slate-900">Sample account for reviewers</h2>
-                <p className="mt-1 text-sm text-slate-600">
+                <h2 className="text-2xl font-bold tracking-tight text-slate-900">Sample account for reviewers</h2>
+                <p className="mt-1 text-slate-600">
                   Reviewers sign in to this to try Stopline. It has made-up deliveries and can’t see any real business.
                 </p>
               </div>
               {data.reviewer && (
-                <p className="text-sm text-slate-700">
+                <p className="text-slate-700">
                   On until {new Date(data.reviewer.expiresAt).toLocaleDateString(undefined, { dateStyle: 'long' })}.
                 </p>
               )}
@@ -137,9 +137,7 @@ export default function AppDirectoriesPage() {
                 <div className="space-y-2">
                   <CopyRow label="Email" value={data.reviewer.email} />
                   <CopyRow label="Password" value={data.password} />
-                  <p className="text-sm font-medium text-slate-900">
-                    Copy the password now. It is shown only this once.
-                  </p>
+                  <p className="font-medium text-slate-900">Copy the password now. It is shown only this once.</p>
                 </div>
               )}
               <div className="flex flex-col gap-2 sm:flex-row">
@@ -154,7 +152,7 @@ export default function AppDirectoriesPage() {
               </div>
             </section>
 
-            <form onSubmit={saveCode} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5" noValidate>
+            <form onSubmit={saveCode} className="space-y-4 rounded-[22px] bg-tint p-5 sm:p-7" noValidate>
               <Input
                 label="ChatGPT domain code"
                 fullWidth
