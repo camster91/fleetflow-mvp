@@ -1,0 +1,38 @@
+// The Stopline test copy: its own Worker, database and store, all separate from the live app
+// (../wrangler.jsonc). See README.md in this folder.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "stopline-test",
+  "account_id": "1b2e351cbb39ab6b80efe36ca3577fe5",
+  "main": "./worker.ts",
+  "compatibility_date": "2026-11-19",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "../.open-next/assets",
+    "binding": "ASSETS",
+  },
+  "observability": {
+    "enabled": true,
+  },
+  // worker.ts refuses to run without TEST_COPY, so it can never reset the live database.
+  "vars": {
+    "TEST_COPY": "yes",
+    "NEXTAUTH_URL": "https://stopline-test.camster915391.workers.dev",
+  },
+  "kv_namespaces": [
+    {
+      "binding": "OAUTH_KV",
+      "id": "886dbefd84b54046880b86c6955ade01",
+    },
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "stopline-test",
+      "database_id": "e710a5fb-b62a-4c2c-bd0e-70140e0954d8",
+      "migrations_dir": "../d1/migrations",
+    },
+  ],
+}
