@@ -1,16 +1,12 @@
-import { useEffect, useState } from 'react'
 import type { GetServerSideProps } from 'next'
 import Head from 'next/head'
 import Link from 'next/link'
+import { Clip } from '../components/marketing/Clip'
 import { Footer } from '../components/marketing/Footer'
 import { Navbar } from '../components/marketing/Navbar'
 import { PhoneTour } from '../components/marketing/PhoneTour'
 import { PriceSection, type PublicPlan } from '../components/marketing/PriceSection'
 import { planLine } from '../lib/planLine'
-
-/** Short silent clips that play over their still picture. Put the files in public/site and name them here. */
-const HERO_CLIP: string | null = null
-const DOOR_CLIP: string | null = null
 
 interface HomeProps {
   /** The monthly price the platform owner saved, e.g. "$29 USD/month"; null until billing is set up. */
@@ -27,17 +23,6 @@ export const getServerSideProps: GetServerSideProps<HomeProps> = async () => {
   ])
   const [price, plan] = await Promise.all([publicPriceLabel(), publicPlan()])
   return { props: { price, plan } }
-}
-
-/** A clip over its still picture. People who asked for less motion or less data keep the picture. */
-function Clip({ src, className }: { src: string | null; className: string }) {
-  const [play, setPlay] = useState(false)
-  useEffect(() => {
-    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } }
-    setPlay(!window.matchMedia('(prefers-reduced-motion: reduce)').matches && !connection?.saveData)
-  }, [])
-  if (!src || !play) return null
-  return <video src={src} className={className} autoPlay muted loop playsInline preload="auto" aria-hidden="true" />
 }
 
 const signUpClass =
@@ -69,7 +54,11 @@ export default function HomePage({ price = null, plan = null }: HomeProps) {
                 className={`${coverClass} hero-push object-[50%_40%] md:object-[70%_60%]`}
               />
             </picture>
-            <Clip src={HERO_CLIP} className={`${coverClass} object-[50%_40%] md:object-[70%_60%]`} />
+            <Clip
+              src="/site/load.mp4"
+              phoneSrc="/site/load-phone.mp4"
+              className={`${coverClass} object-[50%_40%] md:object-[70%_60%]`}
+            />
             <div className="hero-shade absolute inset-0" aria-hidden="true" />
             <div className="relative mx-auto w-full max-w-7xl px-5 pb-10 pt-32 sm:px-10 md:pb-[clamp(44px,7vh,84px)]">
               <h1 className="max-w-[7.6em] text-balance text-[clamp(3.1rem,5.9vw,5.5rem)] font-bold leading-[0.95] tracking-[-0.045em]">
@@ -99,7 +88,7 @@ export default function HomePage({ price = null, plan = null }: HomeProps) {
                 loading="lazy"
                 className={`${coverClass} object-[50%_30%]`}
               />
-              <Clip src={DOOR_CLIP} className={`${coverClass} object-[50%_30%]`} />
+              <Clip src="/site/door.mp4" once className={`${coverClass} object-[50%_30%]`} />
             </div>
             <div className="self-center px-5 py-14 sm:px-10 md:py-24 lg:px-20">
               <h2 className={headingClass}>Know it got there</h2>
