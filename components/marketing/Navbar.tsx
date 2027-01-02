@@ -1,38 +1,32 @@
-import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 
-export function Navbar() {
-  const [isScrolled, setIsScrolled] = useState(false)
-
-  useEffect(() => {
-    const handleScroll = () => setIsScrolled(window.scrollY > 20)
-    window.addEventListener('scroll', handleScroll)
-    return () => window.removeEventListener('scroll', handleScroll)
-  }, [])
-
+/** `overPicture` sits the bar on top of the home page's picture; other pages get a plain one. */
+export function Navbar({ overPicture = false }: { overPicture?: boolean }) {
   return (
-    <nav
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        isScrolled ? 'bg-white/95 backdrop-blur-md shadow-soft' : 'bg-transparent'
-      }`}
-    >
-      <div className="max-w-7xl mx-auto flex items-center justify-between h-16 px-4 sm:px-6 lg:h-20 lg:px-8">
-        <Link href="/" className="flex items-center">
-          <Image src="/brand/logo/logo-horizontal.svg" alt="Stopline" width={160} height={32} className="h-8 w-auto" />
+    <nav aria-label="Main" className={overPicture ? 'absolute inset-x-0 top-0 z-20 text-white' : 'text-deep'}>
+      <div className="mx-auto flex h-[74px] max-w-7xl items-center justify-between gap-3 px-5 sm:h-[84px] sm:px-10">
+        <Link href="/">
+          <Image
+            src={`/brand/logo/logo-horizontal${overPicture ? '-dark' : ''}.svg`}
+            alt="Stopline"
+            width={190}
+            height={38}
+            className="h-8 w-auto sm:h-9"
+          />
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-4">
           <Link
             href="/auth/login"
-            className="inline-flex min-h-11 items-center justify-center rounded-xl px-3 py-2 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-50"
+            className="inline-flex min-h-11 items-center whitespace-nowrap px-2 text-lg font-semibold underline-offset-4 hover:underline"
           >
             Sign in
           </Link>
           <Link
             href="/auth/signup"
-            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800"
+            className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-go px-5 text-lg font-bold text-deep hover:bg-go-strong"
           >
-            Create account
+            Start free
           </Link>
         </div>
       </div>

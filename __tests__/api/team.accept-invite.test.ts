@@ -4,10 +4,12 @@ jest.mock('@/lib/auth', () => ({ getServerSession: jest.fn(), authOptions: {} })
 jest.mock('@/lib/prisma', () => ({
   prisma: { teamMember: { findUnique: jest.fn(), update: jest.fn(), updateMany: jest.fn() } },
 }))
+jest.mock('@/lib/billing', () => ({ syncDriverCount: jest.fn() }))
 
 import handler from '@/pages/api/team/accept-invite'
 import { getServerSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { syncDriverCount } from '@/lib/billing'
 
 const sameOrigin = { host: 'app.test', origin: 'http://app.test' }
 
@@ -19,7 +21,7 @@ function invitation(overrides: Record<string, unknown> = {}) {
     userId: null,
     inviteeEmail: 'Invitee@Example.test',
     user: null,
-    team: { name: 'Acme Fleet' },
+    team: { name: 'Acme Fleet', ownerId: 'owner-1' },
     ...overrides,
   }
 }
@@ -64,6 +66,13 @@ describe('POST /api/team/accept-invite', () => {
     ;(prisma.teamMember.findUnique as jest.Mock).mockResolvedValue(null)
     const res = await post({ invitationId: 'nope', accept: true })
     expect(res._getStatusCode()).toBe(404)
+  })
+
+  it('updates the bill when someone joins, and not when they decline', async () => {
+    await post({ invitationId: 'inv-1', accept: false })
+    expect(syncDriverCount).not.toHaveBeenCalled()
+    await post({ invitationId: 'inv-1', accept: true })
+    expect(syncDriverCount).toHaveBeenCalledWith('owner-1')
   })
 
   it('rejects an invitation that is no longer pending', async () => {

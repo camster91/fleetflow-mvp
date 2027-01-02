@@ -1,72 +1,52 @@
+import { useEffect, useState } from 'react'
 import type { GetServerSideProps } from 'next'
 import Head from 'next/head'
 import Link from 'next/link'
-import { Bot, ClipboardList, Gauge, PackageCheck, Smartphone, Truck } from 'lucide-react'
 import { Footer } from '../components/marketing/Footer'
 import { Navbar } from '../components/marketing/Navbar'
+import { PhoneTour } from '../components/marketing/PhoneTour'
+import { PriceSection, type PublicPlan } from '../components/marketing/PriceSection'
+import { planLine } from '../lib/planLine'
 
-/** The three things a new business does to plan its first delivery. Each step is what the app really asks for. */
-const steps = [
-  {
-    title: 'Create your account',
-    description: 'Your name, your business, an email and a password. You land on your dashboard.',
-  },
-  {
-    title: 'Add your drivers',
-    description: 'Make a sign-in link for each driver on the Team page and send it to them by text or email.',
-  },
-  {
-    title: 'Plan a delivery',
-    description: 'Enter the stop and pick a driver. It shows up in their list of stops on their phone.',
-  },
-]
-
-const features = [
-  {
-    title: 'Deliveries',
-    description: 'Each stop with its address, driver and status, plus a history of every change.',
-    icon: PackageCheck,
-  },
-  {
-    title: 'A phone view for drivers',
-    description: 'Drivers see their stops, tap Navigate to open maps, and mark each one delivered.',
-    icon: Smartphone,
-  },
-  {
-    title: 'Today at a glance',
-    description: 'What is unassigned, on the road, running into problems and delivered today.',
-    icon: Gauge,
-  },
-  {
-    title: 'Clients',
-    description: 'Save the places you deliver to, with contacts and access notes.',
-    icon: ClipboardList,
-  },
-  {
-    title: 'Vehicles and maintenance',
-    description: 'Keep track of your vans and when they are due for service.',
-    icon: Truck,
-  },
-  {
-    title: 'Works with your AI app',
-    description: 'Connect Claude or ChatGPT and ask it to add stops, assign drivers or check what is running late.',
-    icon: Bot,
-  },
-]
+/** Short silent clips that play over their still picture. Put the files in public/site and name them here. */
+const HERO_CLIP: string | null = null
+const DOOR_CLIP: string | null = null
 
 interface HomeProps {
   /** The monthly price the platform owner saved, e.g. "$29 USD/month"; null until billing is set up. */
   price?: string | null
+  /** The same plan as numbers. */
+  plan?: PublicPlan | null
 }
 
 export const getServerSideProps: GetServerSideProps<HomeProps> = async () => {
   // Loaded here so the page itself stays free of server code.
-  const { publicPriceLabel } = await import('../lib/billing')
-  return { props: { price: await publicPriceLabel() } }
+  const [{ publicPriceLabel }, { publicPlan }] = await Promise.all([
+    import('../lib/billing'),
+    import('../lib/publicPlan'),
+  ])
+  const [price, plan] = await Promise.all([publicPriceLabel(), publicPlan()])
+  return { props: { price, plan } }
 }
 
-export default function HomePage({ price = null }: HomeProps) {
-  const plan = price ? `Free for 14 days, then ${price}.` : 'Free 14-day trial.'
+/** A clip over its still picture. People who asked for less motion or less data keep the picture. */
+function Clip({ src, className }: { src: string | null; className: string }) {
+  const [play, setPlay] = useState(false)
+  useEffect(() => {
+    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } }
+    setPlay(!window.matchMedia('(prefers-reduced-motion: reduce)').matches && !connection?.saveData)
+  }, [])
+  if (!src || !play) return null
+  return <video src={src} className={className} autoPlay muted loop playsInline preload="auto" aria-hidden="true" />
+}
+
+const signUpClass =
+  'inline-flex min-h-[62px] items-center rounded-full bg-go px-8 text-[1.3rem] font-bold text-deep hover:bg-go-strong'
+const headingClass = 'text-balance text-[clamp(2.4rem,5vw,4.4rem)] font-bold leading-[0.98] tracking-[-0.045em]'
+const coverClass = 'absolute inset-0 h-full w-full object-cover'
+
+export default function HomePage({ price = null, plan = null }: HomeProps) {
+  const cost = planLine(price)
   return (
     <>
       <Head>
@@ -76,97 +56,111 @@ export default function HomePage({ price = null }: HomeProps) {
           content="Plan today's deliveries, send each driver their stops, and see what is on the road, delivered or running late."
         />
       </Head>
-      <div className="min-h-screen bg-white text-slate-900">
-        <Navbar />
+      <div className="bg-white text-slate-900">
         <main>
-          <section className="relative overflow-hidden bg-linear-to-b from-emerald-50 via-white to-white px-4 pb-20 pt-36 text-center sm:px-6">
-            <div className="pointer-events-none absolute left-1/2 top-20 h-80 w-80 -translate-x-1/2 rounded-full bg-teal-200/30 blur-3xl" />
-            <div className="mx-auto max-w-4xl">
-              <p className="relative mb-4 text-sm font-semibold uppercase tracking-[0.2em] text-emerald-800">
-                Delivery dispatch for small businesses
-              </p>
-              <h1 className="relative text-4xl font-bold tracking-tight text-slate-950 sm:text-6xl">
-                Plan today&apos;s deliveries.
-                <br className="hidden sm:block" /> Send each driver their stops.
+          <section className="relative flex min-h-[min(800px,100svh)] items-end overflow-hidden bg-[#1b1512] text-white md:min-h-[min(900px,100svh)]">
+            <Navbar overPicture />
+            <picture>
+              <source media="(max-width: 767px)" srcSet="/site/load-phone.webp" />
+              <img
+                src="/site/load.webp"
+                alt="A baker carries crates of bread to a white van early in the morning"
+                fetchPriority="high"
+                className={`${coverClass} hero-push object-[50%_40%] md:object-[70%_60%]`}
+              />
+            </picture>
+            <Clip src={HERO_CLIP} className={`${coverClass} object-[50%_40%] md:object-[70%_60%]`} />
+            <div className="hero-shade absolute inset-0" aria-hidden="true" />
+            <div className="relative mx-auto w-full max-w-7xl px-5 pb-10 pt-32 sm:px-10 md:pb-[clamp(44px,7vh,84px)]">
+              <h1 className="max-w-[7.6em] text-balance text-[clamp(3.1rem,5.9vw,5.5rem)] font-bold leading-[0.95] tracking-[-0.045em]">
+                Plan today&apos;s deliveries. Send each driver their stops.
               </h1>
-              <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-slate-600">
-                Add your stops, pick a driver, and see what is on the road, delivered or running late. Drivers use it in
-                their phone&apos;s browser, so there is nothing to install.
+              <p className="mb-7 mt-5 max-w-[25em] text-xl md:text-[1.4rem]">
+                Add your stops, pick a driver, and see what is on the road, delivered or running late.
               </p>
-              <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
-                <Link
-                  href="/auth/signup"
-                  className="rounded-xl bg-emerald-900 px-6 py-3 font-semibold text-white shadow-lg shadow-emerald-900/15 transition hover:bg-emerald-800"
-                >
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                <Link href="/auth/signup" className={signUpClass}>
                   Create your account
                 </Link>
-                <Link
-                  href="/auth/login"
-                  className="rounded-xl border border-emerald-950/15 bg-white px-6 py-3 font-semibold text-emerald-950 transition hover:bg-emerald-50"
-                >
-                  Sign in
+                <span className="max-w-sm">{cost}</span>
+              </div>
+            </div>
+          </section>
+
+          <PhoneTour />
+
+          <section className="grid md:grid-cols-[1.15fr_1fr]">
+            <div className="relative h-[380px] md:h-auto md:min-h-[560px]">
+              <img
+                src="/site/door.webp"
+                alt="A driver hands a crate of bread to a cafe worker at the back door"
+                width={1500}
+                height={847}
+                loading="lazy"
+                className={`${coverClass} object-[50%_30%]`}
+              />
+              <Clip src={DOOR_CLIP} className={`${coverClass} object-[50%_30%]`} />
+            </div>
+            <div className="self-center px-5 py-14 sm:px-10 md:py-24 lg:px-20">
+              <h2 className={headingClass}>Know it got there</h2>
+              <p className="mt-5 text-[1.35rem] text-slate-600">
+                You see each stop as soon as it is done, and which one is running late, before anyone calls to ask.
+              </p>
+            </div>
+          </section>
+
+          <section className="overflow-hidden bg-tint pt-20 md:pt-28">
+            <div className="mx-auto max-w-7xl px-5 sm:px-10">
+              <h2 className={`${headingClass} max-w-[11em]`}>Your whole day in one sentence</h2>
+              <p className="mb-12 mt-5 max-w-[28em] text-[1.35rem] text-slate-600">
+                Stopline tells you what needs you first. The rest is one simple list, with your clients, vans and their
+                service dates a tap away.
+              </p>
+              <img
+                src="/site/screen-today.webp"
+                alt="The Stopline day screen: two stops need a driver and one is running late"
+                width={1366}
+                height={800}
+                loading="lazy"
+                className="h-auto w-[760px] max-w-none rounded-t-[22px] shadow-[0_30px_90px_#0c2f2940] md:w-full"
+              />
+            </div>
+          </section>
+
+          {plan && <PriceSection plan={plan} />}
+
+          <section className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-20 sm:px-10 md:grid-cols-2 md:gap-20 md:py-28">
+            <div>
+              <h2 className={headingClass}>Or just ask Claude or ChatGPT</h2>
+              <p className="mt-5 text-[1.35rem] text-slate-600">
+                Connect the AI app you already use. It can add stops, pick drivers and tell you what is late.
+              </p>
+            </div>
+            <figure className="grid justify-items-start gap-3 text-xl">
+              <p className="max-w-[90%] rounded-3xl bg-tint px-6 py-4">
+                What deliveries do I have today, and is anything late?
+              </p>
+              <p className="max-w-[90%] justify-self-end rounded-3xl bg-deep px-6 py-4 text-white">
+                You have 11 today. Harlow Dental is late, with Priya.
+              </p>
+              <p className="max-w-[90%] rounded-3xl bg-tint px-6 py-4">Give Corner Cup Cafe to Sam.</p>
+              <p className="max-w-[90%] justify-self-end rounded-3xl bg-deep px-6 py-4 text-white">
+                Done. Sam has it now.
+              </p>
+              <figcaption className="text-base text-slate-500">An example, with a made-up bakery.</figcaption>
+            </figure>
+          </section>
+
+          <section className="bg-deep text-white">
+            <div className="mx-auto max-w-7xl px-5 pb-16 pt-20 sm:px-10 md:pt-28">
+              <h2 className={`${headingClass} max-w-[12em]`}>Plan your first delivery in a minute</h2>
+              <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+                <Link href="/auth/signup" className={signUpClass}>
+                  Create your account
                 </Link>
-              </div>
-              <p className="relative mt-4 text-sm text-slate-600">{plan}</p>
-            </div>
-          </section>
-
-          <section className="px-4 py-16 sm:px-6" aria-labelledby="how-it-works">
-            <div className="mx-auto max-w-5xl">
-              <h2 id="how-it-works" className="text-center text-3xl font-bold tracking-tight sm:text-4xl">
-                Your first delivery in three steps
-              </h2>
-              <ol className="mt-12 grid gap-6 md:grid-cols-3">
-                {steps.map(({ title, description }, index) => (
-                  <li key={title} className="rounded-2xl border border-emerald-950/10 bg-emerald-50/40 p-6">
-                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-emerald-900 font-semibold text-white">
-                      {index + 1}
-                    </span>
-                    <h3 className="mt-4 text-lg font-semibold">{title}</h3>
-                    <p className="mt-2 text-sm leading-6 text-slate-600">{description}</p>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </section>
-
-          <section className="px-4 pb-20 pt-4 sm:px-6">
-            <div className="mx-auto max-w-7xl">
-              <h2 className="text-center text-3xl font-bold tracking-tight sm:text-4xl">What you get</h2>
-              <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {features.map(({ title, description, icon: Icon }) => (
-                  <article
-                    key={title}
-                    className="rounded-2xl border border-emerald-950/10 bg-white p-6 shadow-xs transition hover:-translate-y-0.5 hover:shadow-lg"
-                  >
-                    <div className="inline-flex rounded-xl bg-emerald-50 p-3">
-                      <Icon className="h-6 w-6 text-emerald-800" />
-                    </div>
-                    <h3 className="mt-4 text-lg font-semibold">{title}</h3>
-                    <p className="mt-2 text-sm leading-6 text-slate-600">{description}</p>
-                  </article>
-                ))}
+                <span className="text-blue-200">{cost}</span>
               </div>
             </div>
-          </section>
-
-          <section className="bg-emerald-950 px-4 py-20 text-center text-white sm:px-6">
-            <h2 className="text-3xl font-bold">Ready to plan your first delivery?</h2>
-            <p className="mx-auto mt-4 max-w-xl text-slate-300">
-              Sign-up asks for four things and takes you straight in. {plan}
-            </p>
-            <Link
-              href="/auth/signup"
-              className="mt-8 inline-block rounded-xl bg-white px-6 py-3 font-semibold text-slate-950 hover:bg-slate-100"
-            >
-              Create your account
-            </Link>
-            <p className="mt-6 text-sm text-slate-300">
-              Already have an account?{' '}
-              <Link href="/auth/login" className="font-semibold text-white underline">
-                Sign in
-              </Link>
-            </p>
           </section>
         </main>
         <Footer />

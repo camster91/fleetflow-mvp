@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
-import { CreditCard } from 'lucide-react'
 import { DashboardLayout } from '../../components/layouts/DashboardLayout'
 import { PageHeader } from '../../components/PageHeader'
 import { Button } from '../../components/ui/Button'
 
 interface Billing {
   state: 'off' | 'free' | 'trial' | 'active' | 'past_due' | 'ended'
+  /** "$29 USD/month with 3 drivers, plus $9 for each extra driver" */
   price: string | null
+  /** Drivers this business has now, and what that comes to a month. */
+  drivers?: number
+  monthlyTotal?: string
   trialEndsAt: string | null
   trialDaysLeft: number | null
   currentPeriodEnd: string | null
@@ -19,6 +22,10 @@ interface Billing {
 
 const day = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }) : ''
+
+/** "With your 5 drivers, that's $47 USD/month." */
+const totalNow = ({ drivers, monthlyTotal }: Billing) =>
+  monthlyTotal ? ` With your ${drivers === 1 ? '1 driver' : `${drivers} drivers`}, that’s ${monthlyTotal}.` : ''
 
 /** What the plan means for this business, in a sentence or two. */
 function summary(billing: Billing): { title: string; detail: string } {
@@ -31,14 +38,15 @@ function summary(billing: Billing): { title: string; detail: string } {
       const days = billing.trialDaysLeft === 1 ? '1 day' : `${billing.trialDaysLeft} days`
       return {
         title: `Free trial: ${days} left`,
-        detail: `Your trial ends on ${day(billing.trialEndsAt)}.${billing.price ? ` After that it's ${billing.price}.` : ''} Subscribe any time; you keep the rest of your free days.`,
+        detail: `Your trial ends on ${day(billing.trialEndsAt)}.${billing.price ? ` After that it’s ${billing.price}.${totalNow(billing)}` : ''} Subscribe any time; you keep the rest of your free days.`,
       }
     }
     case 'active':
       return {
         title: 'Subscribed',
         detail: [
-          billing.price,
+          billing.monthlyTotal &&
+            `${billing.drivers === 1 ? '1 driver' : `${billing.drivers} drivers`}, ${billing.monthlyTotal}`,
           billing.currentPeriodEnd
             ? billing.cancelAtPeriodEnd
               ? `Your plan ends on ${day(billing.currentPeriodEnd)}.`
@@ -46,7 +54,7 @@ function summary(billing: Billing): { title: string; detail: string } {
             : '',
         ]
           .filter(Boolean)
-          .join(' · '),
+          .join('. '),
       }
     case 'past_due':
       return {
@@ -56,7 +64,7 @@ function summary(billing: Billing): { title: string; detail: string } {
     case 'ended':
       return {
         title: 'Your free trial has ended',
-        detail: `Subscribe to add new deliveries again${billing.price ? ` (${billing.price})` : ''}. Your data and your drivers’ current stops keep working.`,
+        detail: `Subscribe to add new deliveries again${billing.price ? `, for ${billing.price}` : ''}.${totalNow(billing)} Your data and your drivers’ current stops keep working.`,
       }
   }
 }
@@ -121,29 +129,34 @@ export default function BillingPage() {
       <Head>
         <title>Billing | Stopline</title>
       </Head>
-      <PageHeader title="Billing" subtitle="Your Stopline plan." />
+      <PageHeader title="Billing" />
 
       <div className="max-w-2xl space-y-4">
         {justSubscribed && billing?.state !== 'active' && (
-          <p className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+          <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-emerald-900">
             Thanks! Stripe is confirming your subscription. This page updates in a few seconds.
           </p>
         )}
         {error && (
-          <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+          <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-red-700">
             {error}
           </p>
         )}
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5">
-          {!billing && !error && <p className="text-sm text-slate-600">Loading…</p>}
+        <section className="rounded-[22px] bg-tint p-5 sm:p-7">
+          {!billing && !error && <p className="text-slate-600">Loading…</p>}
           {billing && text && (
             <>
               <div className="flex items-start gap-3">
-                <CreditCard className="mt-0.5 h-5 w-5 shrink-0 text-slate-400" aria-hidden="true" />
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900">{text.title}</h2>
-                  {text.detail && <p className="mt-1 text-sm text-slate-600">{text.detail}</p>}
+                  <h2 className="text-2xl font-bold tracking-tight text-slate-900">{text.title}</h2>
+                  {text.detail && <p className="mt-1 text-slate-600">{text.detail}</p>}
+                  {billing.monthlyTotal && (
+                    <p className="mt-3 text-slate-600">
+                      A driver counts once they join your team. Add or remove drivers any time: it changes your next
+                      bill, never the month you’re in. Office users are free.
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -169,7 +182,7 @@ export default function BillingPage() {
                   )
                 : billing.state !== 'off' &&
                   billing.state !== 'free' && (
-                    <p className="mt-4 text-sm text-slate-600">Only the business owner can change billing.</p>
+                    <p className="mt-4 text-slate-600">Only the business owner can change billing.</p>
                   )}
             </>
           )}

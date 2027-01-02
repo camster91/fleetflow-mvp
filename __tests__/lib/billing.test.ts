@@ -5,6 +5,7 @@ jest.mock('@/lib/prisma', () => ({
     platformSetting: { findUnique: jest.fn(), upsert: jest.fn(), deleteMany: jest.fn() },
     subscription: { findUnique: jest.fn(), findFirst: jest.fn(), create: jest.fn(), upsert: jest.fn() },
     user: { findUnique: jest.fn() },
+    teamMember: { findMany: jest.fn() },
   },
 }))
 
@@ -13,10 +14,14 @@ import { encryptSecret } from '@/lib/cryptoSecrets'
 import {
   accessFor,
   applyStripeSubscription,
+  countDrivers,
+  currentBill,
   formatMonthlyPrice,
   getBillingStatus,
   handleStripeEvent,
   newWorkBlockedReason,
+  priceLabel,
+  syncDriverCount,
   withStripePrice,
   type BillingSettings,
 } from '@/lib/billing'
@@ -26,6 +31,7 @@ const db = prisma as unknown as {
   platformSetting: { findUnique: jest.Mock }
   subscription: { findUnique: jest.Mock; findFirst: jest.Mock; create: jest.Mock; upsert: jest.Mock }
   user: { findUnique: jest.Mock }
+  teamMember: { findMany: jest.Mock }
 }
 
 const NOW = new Date('2026-12-17T12:00:00Z')
@@ -34,9 +40,15 @@ const ON: BillingSettings = {
   stripeSecretKey: 'sk_test_abc',
   webhookSecret: 'whsec_abc',
   monthlyPriceCents: 2900,
+  includedDrivers: 3,
+  extraDriverCents: 900,
   currency: 'usd',
   stripePriceId: 'price_1',
 }
+
+/** This many people joined as drivers. */
+const drivers = (count: number) =>
+  db.teamMember.findMany.mockResolvedValue(Array.from({ length: count }, (_, i) => ({ userId: `driver-${i}` })))
 
 function saved(settings: BillingSettings | null) {
   db.platformSetting.findUnique.mockResolvedValue(
@@ -47,6 +59,7 @@ function saved(settings: BillingSettings | null) {
 beforeEach(() => {
   jest.clearAllMocks()
   db.user.findUnique.mockResolvedValue({ id: 'owner-1', role: 'fleet_manager' })
+  drivers(0)
 })
 
 describe('plan state', () => {
@@ -69,6 +82,8 @@ describe('plan state', () => {
   it('formats the monthly price', () => {
     expect(formatMonthlyPrice(2900, 'usd')).toBe('$29 USD/month')
     expect(formatMonthlyPrice(1999, 'cad')).toBe('$19.99 CAD/month')
+    expect(priceLabel(ON)).toBe('$29 USD/month with 3 drivers, plus $9 for each extra driver')
+    expect(priceLabel({ ...ON, includedDrivers: 1 })).toContain('with 1 driver, plus')
   })
 })
 
@@ -95,7 +110,7 @@ describe('billing status', () => {
     expect(db.subscription.create).toHaveBeenCalledWith({
       data: { userId: 'owner-1', plan: 'UNLIMITED', status: 'TRIAL', trialEndsAt: new Date(NOW.getTime() + 14 * DAY) },
     })
-    expect(status).toMatchObject({ state: 'trial', trialDaysLeft: 14, price: '$29 USD/month' })
+    expect(status).toMatchObject({ state: 'trial', trialDaysLeft: 14, price: expect.stringContaining('$29 USD/month') })
   })
 
   it('never bills the platform owner', async () => {
@@ -208,15 +223,125 @@ describe('Stripe price from the saved amount', () => {
     // A new amount gets a new price on the same product.
     await withStripePrice({ ...ON, monthlyPriceCents: 3900 }, { ...previous, ...first })
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['https://api.stripe.com/v1/prices'])
+
+    // So does a new driver price or a new number of included drivers.
+    fetchMock.mockClear()
+    await withStripePrice({ ...ON, extraDriverCents: 1000 }, { ...previous, ...first })
+    await withStripePrice({ ...ON, includedDrivers: 5 }, { ...previous, ...first })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it('has no price without an amount', async () => {
-    expect((await withStripePrice({ ...ON, monthlyPriceCents: null }, ON)).stripePriceId).toBeNull()
+  it('makes one price: a flat amount for the included drivers, then an amount for each extra one', async () => {
+    const bodies: Record<string, string>[] = []
+    global.fetch = jest.fn(async (_url: string, init: { body: string }) => {
+      bodies.push(Object.fromEntries(new URLSearchParams(init.body)))
+      return { ok: true, json: async () => ({ id: 'new_id' }) }
+    }) as unknown as typeof fetch
+    await withStripePrice(ON, {})
+    expect(bodies[1]).toEqual({
+      product: 'new_id',
+      nickname: 'Stopline monthly',
+      currency: 'usd',
+      'recurring[interval]': 'month',
+      billing_scheme: 'tiered',
+      tiers_mode: 'graduated',
+      'tiers[0][up_to]': '3',
+      'tiers[0][flat_amount]': '2900',
+      'tiers[0][unit_amount]': '0',
+      'tiers[1][up_to]': 'inf',
+      'tiers[1][unit_amount]': '900',
+    })
+  })
+
+  it.each(['monthlyPriceCents', 'includedDrivers', 'extraDriverCents'])('has no price without %s', async (part) => {
+    expect((await withStripePrice({ ...ON, [part]: null }, ON)).stripePriceId).toBeNull()
   })
 
   it('form-encodes Stripe parameters and leaves empty ones out', () => {
     expect(formEncode({ 'line_items[0][price]': 'price_1', customer: undefined, quantity: 1 })).toBe(
       'line_items%5B0%5D%5Bprice%5D=price_1&quantity=1'
     )
+  })
+})
+
+describe('drivers on the bill', () => {
+  it.each([
+    [0, '$29 USD/month'],
+    [3, '$29 USD/month'],
+    [4, '$38 USD/month'],
+    [5, '$47 USD/month'],
+  ])('%i drivers come to %s', async (count, monthlyTotal) => {
+    saved(ON)
+    drivers(count)
+    expect(await currentBill('owner-1')).toEqual({ drivers: count, monthlyTotal })
+  })
+
+  it('counts only people who joined as a driver, once each, and never the owner', async () => {
+    db.teamMember.findMany.mockResolvedValue([{ userId: 'd1' }, { userId: 'd1' }, { userId: 'd2' }])
+    expect(await countDrivers('owner-1')).toBe(2)
+    expect(db.teamMember.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          team: { ownerId: 'owner-1' },
+          status: 'ACCEPTED',
+          role: { in: expect.arrayContaining(['DRIVER']) },
+          userId: { not: 'owner-1' },
+        },
+      })
+    )
+    expect(db.teamMember.findMany.mock.calls[0][0].where.role.in).not.toContain('DISPATCHER')
+  })
+
+  /** Stripe holding a subscription for this many drivers; remembers every change sent to it. */
+  function stripeHolds(quantity: number) {
+    const changes: { url: string; body: string }[] = []
+    global.fetch = jest.fn(async (url: string, init: { method: string; body?: string }) => {
+      if (init.method === 'POST') changes.push({ url, body: init.body ?? '' })
+      return { ok: true, json: async () => ({ id: 'sub_1', items: { data: [{ id: 'si_1', quantity }] } }) }
+    }) as unknown as typeof fetch
+    return changes
+  }
+
+  it('sends a new driver count to Stripe for the next bill, with nothing charged now', async () => {
+    saved(ON)
+    drivers(4)
+    db.subscription.findUnique.mockResolvedValue({ stripeSubscriptionId: 'sub_1', status: 'ACTIVE' })
+    const changes = stripeHolds(3)
+    await syncDriverCount('owner-1')
+    expect(changes).toEqual([
+      { url: 'https://api.stripe.com/v1/subscription_items/si_1', body: 'quantity=4&proration_behavior=none' },
+    ])
+  })
+
+  it('keeps one on the bill when the last driver leaves, and sends nothing when the count is the same', async () => {
+    saved(ON)
+    db.subscription.findUnique.mockResolvedValue({ stripeSubscriptionId: 'sub_1', status: 'ACTIVE' })
+    const changes = stripeHolds(1)
+    await syncDriverCount('owner-1')
+    expect(changes).toEqual([])
+  })
+
+  it('leaves Stripe alone while billing is off, in the free trial and after cancelling', async () => {
+    const changes = stripeHolds(1)
+    drivers(5)
+    saved(null)
+    await syncDriverCount('owner-1')
+    saved(ON)
+    db.subscription.findUnique.mockResolvedValue({ stripeSubscriptionId: null, status: 'TRIAL', trialEndsAt: NOW })
+    await syncDriverCount('owner-1')
+    db.subscription.findUnique.mockResolvedValue({ stripeSubscriptionId: 'sub_1', status: 'CANCELLED' })
+    await syncDriverCount('owner-1')
+    expect(changes).toEqual([])
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it('never stops a team change when Stripe is down', async () => {
+    saved(ON)
+    drivers(4)
+    db.subscription.findUnique.mockResolvedValue({ stripeSubscriptionId: 'sub_1', status: 'ACTIVE' })
+    global.fetch = jest.fn().mockRejectedValue(new Error('down')) as unknown as typeof fetch
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {})
+    await expect(syncDriverCount('owner-1')).resolves.toBeUndefined()
+    expect(log).toHaveBeenCalled()
   })
 })

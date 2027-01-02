@@ -10,27 +10,38 @@ interface StripeSettings {
   secretKeySet: boolean
   secretKeyHint: string | null
   monthlyPrice: string
+  includedDrivers: string
+  extraDriverPrice: string
   currency: string
   price: string | null
   billingOn: boolean
 }
 
+/** Stopline's plan. Really filled in until one is saved, so what the page shows is what Save sends. */
+const STARTING_PLAN = { monthlyPrice: '29', includedDrivers: '3', extraDriverPrice: '9' }
+
 const CURRENCIES = ['usd', 'cad', 'eur', 'gbp', 'aud']
 
 /**
- * The platform owner's page: one Stripe key and the monthly price that every business's checkout uses.
+ * The platform owner's page: one Stripe key and the monthly plan that every business's checkout uses.
  * Saved in the app (encrypted), not in Cloudflare. Stopline sets up the rest in Stripe on save.
  */
 export default function StripeSettingsPage() {
   const [settings, setSettings] = useState<StripeSettings | null>(null)
   const [forbidden, setForbidden] = useState(false)
-  const [form, setForm] = useState({ stripeSecretKey: '', monthlyPrice: '', currency: 'usd' })
+  const [form, setForm] = useState({ stripeSecretKey: '', ...STARTING_PLAN, currency: 'usd' })
   const [error, setError] = useState<{ message: string; field?: string } | null>(null)
   const [saving, setSaving] = useState(false)
 
   const show = useCallback((data: StripeSettings) => {
     setSettings(data)
-    setForm({ stripeSecretKey: '', monthlyPrice: data.monthlyPrice, currency: data.currency })
+    setForm({
+      stripeSecretKey: '',
+      monthlyPrice: data.monthlyPrice || STARTING_PLAN.monthlyPrice,
+      includedDrivers: data.includedDrivers || STARTING_PLAN.includedDrivers,
+      extraDriverPrice: data.extraDriverPrice || STARTING_PLAN.extraDriverPrice,
+      currency: data.currency,
+    })
   }, [])
 
   useEffect(() => {
@@ -87,25 +98,27 @@ export default function StripeSettingsPage() {
       <PageHeader title="Stripe" subtitle="The paid plan every business moves to after its 14-day free trial." />
 
       <div className="max-w-2xl space-y-6">
-        {forbidden && <p className="text-sm text-slate-600">Only the Stopline owner can see this page.</p>}
+        {forbidden && <p className="text-slate-600">Only the Stopline owner can see this page.</p>}
         {error && !error.field && (
-          <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+          <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-red-700">
             {error.message}
           </p>
         )}
-        {!settings && !forbidden && !error && <p className="text-sm text-slate-600">Loading…</p>}
+        {!settings && !forbidden && !error && <p className="text-slate-600">Loading…</p>}
 
         {settings && (
           <>
             <p
-              className={`rounded-lg px-4 py-3 text-sm ${settings.billingOn ? 'bg-emerald-50 text-emerald-900' : 'bg-slate-100 text-slate-700'}`}
+              className={`rounded-2xl px-4 py-3 ${settings.billingOn ? 'bg-[#e2f8c8] text-deep' : 'bg-slate-100 text-slate-700'}`}
             >
               {settings.billingOn
                 ? `Billing is on. New businesses get 14 days free, then ${settings.price}.`
-                : 'Billing is off, so nothing is blocked. Save your Stripe key and a price to turn it on. Stopline sets up the rest in Stripe for you.'}
+                : settings.secretKeySet
+                  ? 'Billing is off, so nothing is blocked. Your Stripe key is saved. Check the prices below and save to turn billing on.'
+                  : 'Billing is off, so nothing is blocked. Save your Stripe key and prices to turn it on. Stopline sets up the rest in Stripe for you.'}
             </p>
 
-            <form onSubmit={save} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5" noValidate>
+            <form onSubmit={save} className="space-y-4 rounded-[22px] bg-tint p-5 sm:p-7" noValidate>
               <Input
                 label="Secret key"
                 type="password"
@@ -113,11 +126,10 @@ export default function StripeSettingsPage() {
                 fullWidth
                 value={form.stripeSecretKey}
                 onChange={(e) => setForm({ ...form, stripeSecretKey: e.target.value })}
-                placeholder={settings.secretKeyHint ? `Saved (${settings.secretKeyHint})` : 'sk_live_…'}
                 helperText={
                   settings.secretKeySet
-                    ? 'Leave blank to keep the saved key.'
-                    : 'In Stripe, open Developers > API keys and copy the secret key.'
+                    ? `A key is saved${settings.secretKeyHint ? ` (${settings.secretKeyHint})` : ''}. Leave this empty to keep it.`
+                    : 'In Stripe, open Developers > API keys and copy the secret key. It starts with sk_.'
                 }
                 error={fieldError('stripeSecretKey')}
               />
@@ -129,8 +141,7 @@ export default function StripeSettingsPage() {
                   fullWidth
                   value={form.monthlyPrice}
                   onChange={(e) => setForm({ ...form, monthlyPrice: e.target.value })}
-                  placeholder="29"
-                  helperText="Per business, per month. Changing it applies to new subscriptions."
+                  helperText="Per business. Changing prices applies to new subscriptions."
                   error={fieldError('monthlyPrice')}
                 />
                 <Select
@@ -142,6 +153,26 @@ export default function StripeSettingsPage() {
                     label: code.toUpperCase(),
                   }))}
                   error={fieldError('currency')}
+                />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Input
+                  label="Drivers included"
+                  inputMode="numeric"
+                  fullWidth
+                  value={form.includedDrivers}
+                  onChange={(e) => setForm({ ...form, includedDrivers: e.target.value })}
+                  helperText="Office users are always free."
+                  error={fieldError('includedDrivers')}
+                />
+                <Input
+                  label="Each extra driver"
+                  inputMode="decimal"
+                  fullWidth
+                  value={form.extraDriverPrice}
+                  onChange={(e) => setForm({ ...form, extraDriverPrice: e.target.value })}
+                  helperText="Per driver, per month."
+                  error={fieldError('extraDriverPrice')}
                 />
               </div>
               <div className="flex flex-col gap-2 sm:flex-row">

@@ -18,6 +18,7 @@ import type { Subscription } from '@prisma/client'
 import { prisma } from './prisma'
 import { decryptSecret, encryptSecret } from './cryptoSecrets'
 import { stripeRequest, StripeError } from './stripe'
+import { DRIVER_ROLE_VALUES } from './permissions'
 import { PlanType, SubscriptionStatus } from '../types'
 
 export const TRIAL_DAYS = 14
@@ -35,6 +36,10 @@ export interface BillingSettings {
   connectionFor?: string | null
   /** Monthly price in the currency's smallest unit (cents). */
   monthlyPriceCents?: number | null
+  /** Drivers the monthly price covers. */
+  includedDrivers?: number | null
+  /** Monthly price for each driver above that, in cents. */
+  extraDriverCents?: number | null
   /** Lower-case ISO currency code, e.g. usd or cad. */
   currency?: string
   /** The Stripe price made from the amount above, used by Checkout. */
@@ -86,22 +91,34 @@ export function billingIsOn(settings: BillingSettings): boolean {
   return Boolean(settings.stripeSecretKey && settings.webhookSecret && settings.stripePriceId)
 }
 
-/** "$29 USD/month" */
-export function formatMonthlyPrice(cents: number, currency: string): string {
-  const code = currency.toUpperCase()
-  const amount = new Intl.NumberFormat('en-US', {
+/** "$29" */
+function formatAmount(cents: number, currency: string): string {
+  return new Intl.NumberFormat('en-US', {
     style: 'currency',
-    currency: code,
+    currency: currency.toUpperCase(),
     currencyDisplay: 'narrowSymbol',
     minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
   }).format(cents / 100)
-  return `${amount} ${code}/month`
 }
 
+/** "$29 USD/month" */
+export function formatMonthlyPrice(cents: number, currency: string): string {
+  return `${formatAmount(cents, currency)} ${currency.toUpperCase()}/month`
+}
+
+/** The whole plan, or null when any part of it is missing. */
+function savedPlan({ monthlyPriceCents, includedDrivers, extraDriverCents, currency }: BillingSettings) {
+  if (!monthlyPriceCents || !includedDrivers || !extraDriverCents || !currency) return null
+  return { monthlyPriceCents, includedDrivers, extraDriverCents, currency }
+}
+
+/** "$29 USD/month with 3 drivers, plus $9 for each extra driver" */
 export function priceLabel(settings: BillingSettings): string | null {
-  if (!billingIsOn(settings) || !settings.monthlyPriceCents || !settings.currency) return null
-  return formatMonthlyPrice(settings.monthlyPriceCents, settings.currency)
+  const plan = savedPlan(settings)
+  if (!billingIsOn(settings) || !plan) return null
+  const included = plan.includedDrivers === 1 ? '1 driver' : `${plan.includedDrivers} drivers`
+  return `${formatMonthlyPrice(plan.monthlyPriceCents, plan.currency)} with ${included}, plus ${formatAmount(plan.extraDriverCents, plan.currency)} for each extra driver`
 }
 
 /** The price for the home page, or null when billing is off. Never throws. */
@@ -119,11 +136,15 @@ export function keyFingerprint(secretKey: string): string {
 }
 
 /**
- * Make the Stripe product and monthly price for the saved amount when there is none yet, or when the
- * amount, currency or secret key changed. Existing subscribers stay on the price they signed up at.
+ * Make the Stripe product and monthly price for the saved plan when there is none yet, or when the
+ * plan or secret key changed. Existing subscribers stay on the price they signed up at.
+ *
+ * It is one Stripe price with two steps: a flat amount up to the included drivers, then an amount for
+ * each driver above that. The quantity on a subscription is the number of drivers.
  */
 export async function withStripePrice(next: BillingSettings, previous: BillingSettings): Promise<BillingSettings> {
-  if (!next.stripeSecretKey || !next.monthlyPriceCents || !next.currency) {
+  const plan = savedPlan(next)
+  if (!next.stripeSecretKey || !plan) {
     return { ...next, stripePriceId: null }
   }
   const fingerprint = keyFingerprint(next.stripeSecretKey)
@@ -131,8 +152,10 @@ export async function withStripePrice(next: BillingSettings, previous: BillingSe
   if (
     sameKey &&
     previous.stripePriceId &&
-    previous.monthlyPriceCents === next.monthlyPriceCents &&
-    previous.currency === next.currency
+    previous.monthlyPriceCents === plan.monthlyPriceCents &&
+    previous.includedDrivers === plan.includedDrivers &&
+    previous.extraDriverCents === plan.extraDriverCents &&
+    previous.currency === plan.currency
   ) {
     return { ...next, stripePriceId: previous.stripePriceId, stripeProductId: previous.stripeProductId }
   }
@@ -142,9 +165,15 @@ export async function withStripePrice(next: BillingSettings, previous: BillingSe
       : (await stripeRequest<{ id: string }>(next.stripeSecretKey, 'POST', '/products', { name: 'Stopline' })).id
   const price = await stripeRequest<{ id: string }>(next.stripeSecretKey, 'POST', '/prices', {
     product: productId,
-    unit_amount: next.monthlyPriceCents,
-    currency: next.currency,
+    currency: plan.currency,
     'recurring[interval]': 'month',
+    billing_scheme: 'tiered',
+    tiers_mode: 'graduated',
+    'tiers[0][up_to]': plan.includedDrivers,
+    'tiers[0][flat_amount]': plan.monthlyPriceCents,
+    'tiers[0][unit_amount]': 0,
+    'tiers[1][up_to]': 'inf',
+    'tiers[1][unit_amount]': plan.extraDriverCents,
     nickname: 'Stopline monthly',
   })
   return { ...next, stripeProductId: productId, stripePriceId: price.id, priceForKey: fingerprint }
@@ -305,6 +334,58 @@ export async function newWorkBlockedReason(ownerId: string, isOwner: boolean): P
   }
 }
 
+// ─── Drivers on the bill ─────────────────────────────────────────────────────
+
+/**
+ * People who joined one of this owner's teams as a driver. Invites nobody has accepted, office users and
+ * the owner don't count, and someone who drives for two of the owner's teams counts once.
+ */
+export async function countDrivers(ownerId: string): Promise<number> {
+  const rows = await prisma.teamMember.findMany({
+    where: { team: { ownerId }, status: 'ACCEPTED', role: { in: DRIVER_ROLE_VALUES }, userId: { not: ownerId } },
+    select: { userId: true },
+  })
+  return new Set(rows.flatMap((row) => row.userId ?? [])).size
+}
+
+/** What this business pays a month with the drivers it has now, e.g. 5 drivers and "$47 USD/month". */
+export async function currentBill(ownerId: string): Promise<{ drivers: number; monthlyTotal: string } | null> {
+  const plan = savedPlan(await loadBillingSettings())
+  if (!plan) return null
+  const drivers = await countDrivers(ownerId)
+  const extra = Math.max(0, drivers - plan.includedDrivers)
+  return {
+    drivers,
+    monthlyTotal: formatMonthlyPrice(plan.monthlyPriceCents + extra * plan.extraDriverCents, plan.currency),
+  }
+}
+
+/** The quantity on the Stripe subscription. Stripe needs at least one to charge the monthly price. */
+export const billedDrivers = async (ownerId: string) => Math.max(1, await countDrivers(ownerId))
+
+/**
+ * Tell Stripe how many drivers a subscribed business has. Called whenever a driver joins, leaves or
+ * changes role. The change shows on the next bill, with nothing charged or credited for the current
+ * month. Never throws: a Stripe problem must not stop someone changing their team.
+ */
+export async function syncDriverCount(ownerId: string): Promise<void> {
+  try {
+    const { stripeSecretKey } = await loadBillingSettings()
+    if (!stripeSecretKey) return
+    const row = await prisma.subscription.findUnique({ where: { userId: ownerId } })
+    if (!row?.stripeSubscriptionId || !['active', 'past_due'].includes(accessFor(row).state)) return
+    const item = (await fetchSubscription(stripeSecretKey, row.stripeSubscriptionId)).items?.data?.[0]
+    const quantity = await billedDrivers(ownerId)
+    if (!item?.id || item.quantity === quantity) return
+    await stripeRequest(stripeSecretKey, 'POST', `/subscription_items/${encodeURIComponent(item.id)}`, {
+      quantity,
+      proration_behavior: 'none',
+    })
+  } catch (error) {
+    console.error('The driver count could not be sent to Stripe:', (error as Error).message)
+  }
+}
+
 // ─── Stripe webhook ───────────────────────────────────────────────────────────
 
 interface StripeSubscription {
@@ -315,7 +396,15 @@ interface StripeSubscription {
   current_period_start?: number
   current_period_end?: number
   metadata?: Record<string, string>
-  items?: { data?: { price?: { id?: string }; current_period_start?: number; current_period_end?: number }[] }
+  items?: {
+    data?: {
+      id?: string
+      quantity?: number
+      price?: { id?: string }
+      current_period_start?: number
+      current_period_end?: number
+    }[]
+  }
 }
 
 export interface StripeEvent {
@@ -418,12 +507,17 @@ export async function handleStripeEvent(event: StripeEvent, secretKey: string): 
       metadata?.ownerId ||
       subscription.metadata?.ownerId
     await applyStripeSubscription(ownerId, subscription, event)
+    // A driver may have joined while the owner was paying.
+    if (ownerId) await syncDriverCount(ownerId)
     return
   }
   if (event.type.startsWith('customer.subscription.')) {
     const sent = object as unknown as StripeSubscription
     if (!sent.id) return
     const subscription = await fetchSubscription(secretKey, sent.id, sent)
-    await applyStripeSubscription(await ownerForSubscription(subscription), subscription, event)
+    const ownerId = await ownerForSubscription(subscription)
+    await applyStripeSubscription(ownerId, subscription, event)
+    // Catches up if an earlier driver change could not reach Stripe.
+    if (ownerId) await syncDriverCount(ownerId)
   }
 }

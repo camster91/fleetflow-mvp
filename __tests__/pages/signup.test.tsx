@@ -28,3 +28,14 @@ test('asks for only name, business, email and password, and shows why sign-up fa
   })
   expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/auth/login')
 })
+
+test('says what it costs and links the terms and privacy pages', () => {
+  const { unmount } = render(<SignUpPage />)
+  expect(screen.getByText('Free 14-day trial.')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms')
+  expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy')
+  unmount()
+
+  render(<SignUpPage price="$29 USD/month" />)
+  expect(screen.getByText('Free for 14 days, then $29 USD/month. Office users are free.')).toBeInTheDocument()
+})

@@ -34,7 +34,7 @@ export function BillingBanner({ role }: { role: TeamRole | null }) {
     return (
       <div
         role="status"
-        className="mb-6 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+        className="-mx-5 -mt-6 mb-6 bg-amber-100 px-5 py-3.5 text-amber-950 lg:mx-0 lg:mt-0 lg:rounded-2xl"
       >
         {billing.canManage ? (
           <>
@@ -57,7 +57,7 @@ export function BillingBanner({ role }: { role: TeamRole | null }) {
     return (
       <div
         role="status"
-        className="mb-6 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+        className="-mx-5 -mt-6 mb-6 bg-amber-100 px-5 py-3.5 text-amber-950 lg:mx-0 lg:mt-0 lg:rounded-2xl"
       >
         <strong className="font-semibold">Your last payment didn’t go through.</strong> Update your card so nothing
         stops.{' '}

@@ -32,16 +32,32 @@ describe('App directories page', () => {
 })
 
 describe('Stripe page', () => {
-  it('asks only for a key and a price', async () => {
-    const off = { secretKeySet: false, secretKeyHint: null, monthlyPrice: '', currency: 'usd', billingOn: false }
+  it('asks only for a key: the prices are really filled in, so what shows is what saves', async () => {
+    const off = {
+      secretKeySet: false,
+      secretKeyHint: null,
+      monthlyPrice: '',
+      includedDrivers: '',
+      extraDriverPrice: '',
+      currency: 'usd',
+      billingOn: false,
+    }
     const sent = answers({ ...off, price: null }, { ...off, price: null })
     render(<StripeSettingsPage />)
     await userEvent.type(await screen.findByLabelText(/secret key/i), 'sk_test_abc')
-    await userEvent.type(screen.getByLabelText(/price/i), '29')
+    expect(screen.getByLabelText('Monthly price')).toHaveValue('29')
+    expect(screen.getByLabelText('Drivers included')).toHaveValue('3')
+    expect(screen.getByLabelText('Each extra driver')).toHaveValue('9')
     expect(screen.queryByText(/webhook/i)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /save/i }))
     await waitFor(() =>
-      expect(sent[1]?.body).toEqual({ stripeSecretKey: 'sk_test_abc', monthlyPrice: '29', currency: 'usd' })
+      expect(sent[1]?.body).toEqual({
+        stripeSecretKey: 'sk_test_abc',
+        monthlyPrice: '29',
+        includedDrivers: '3',
+        extraDriverPrice: '9',
+        currency: 'usd',
+      })
     )
   })
 })

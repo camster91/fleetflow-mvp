@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Route } from 'lucide-react'
 import BestRouteModal from './BestRouteModal'
-import { Button } from './ui/Button'
+import { menuItemClass } from './MoreMenu'
 
 /** Opens Best route. Shows only once the Stopline owner has saved a Google Maps key. */
 export default function BestRouteButton() {
@@ -18,9 +18,10 @@ export default function BestRouteButton() {
   if (!ready) return null
   return (
     <>
-      <Button variant="outline" size="sm" iconLeft={<Route className="h-4 w-4" />} onClick={() => setIsOpen(true)}>
+      <button type="button" className={menuItemClass} onClick={() => setIsOpen(true)}>
+        <Route className="h-5 w-5" aria-hidden="true" />
         Best route
-      </Button>
+      </button>
       {isOpen && <BestRouteModal onClose={() => setIsOpen(false)} />}
     </>
   )

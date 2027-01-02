@@ -1,5 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next'
 import { getServerSession, authOptions } from '../../../lib/auth'
+import { syncDriverCount } from '../../../lib/billing'
 import { prisma } from '../../../lib/prisma'
 import { assertSameOrigin, isTeamInviteExpired } from '../../../lib/apiAuth'
 
@@ -86,6 +87,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(409).json({ error: 'Invitation is no longer pending' })
     }
 
+    if (accept) await syncDriverCount(invitation.team.ownerId)
     return res.status(200).json({
       success: true,
       status,

@@ -2,7 +2,13 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { assertSameOrigin, requireTenantContext } from '../../../lib/apiAuth'
 import { rateLimitMiddleware } from '../../../lib/rateLimit'
 import { prisma } from '../../../lib/prisma'
-import { billingIsOn, getOrStartSubscription, isPlatformOwner, loadBillingSettings } from '../../../lib/billing'
+import {
+  billedDrivers,
+  billingIsOn,
+  getOrStartSubscription,
+  isPlatformOwner,
+  loadBillingSettings,
+} from '../../../lib/billing'
 import { stripeRequest } from '../../../lib/stripe'
 import { siteUrl } from '../../../lib/siteUrl'
 import { SubscriptionStatus } from '../../../types'
@@ -45,7 +51,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const checkout = await stripeRequest<{ url?: string }>(settings.stripeSecretKey!, 'POST', '/checkout/sessions', {
       mode: 'subscription',
       'line_items[0][price]': settings.stripePriceId!,
-      'line_items[0][quantity]': 1,
+      'line_items[0][quantity]': await billedDrivers(tenant.ownerId),
       success_url: `${base}/settings/billing?checkout=done`,
       cancel_url: `${base}/settings/billing`,
       client_reference_id: tenant.ownerId,

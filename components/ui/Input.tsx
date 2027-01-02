@@ -18,6 +18,7 @@
 
 import React from 'react'
 import { Eye, EyeOff, AlertCircle } from 'lucide-react'
+import { errorClass, hintClass, labelClass } from './fields'
 
 /**
  * Supported input types
@@ -28,9 +29,9 @@ type InputType = 'text' | 'email' | 'password' | 'number' | 'search' | 'tel' | '
  * Input size variants
  */
 const sizeStyles = {
-  sm: 'px-3 py-1.5 text-sm',
-  md: 'px-4 py-2.5 text-base',
-  lg: 'px-5 py-3 text-lg',
+  sm: 'px-3 min-h-11 text-base',
+  md: 'px-4 min-h-[54px] text-lg',
+  lg: 'px-5 min-h-[58px] text-xl',
 } as const
 
 /**
@@ -113,13 +114,8 @@ export const Input = React.forwardRef<HTMLDivElement, InputProps>(
     return (
       <div ref={ref} className={`${fullWidth ? 'w-full' : ''} ${className}`}>
         {label && (
-          <label htmlFor={inputId} className="block text-sm font-medium text-slate-700 mb-1.5">
+          <label htmlFor={inputId} className={labelClass}>
             {label}
-            {required && (
-              <span className="text-red-500 ml-1" aria-hidden="true">
-                *
-              </span>
-            )}
           </label>
         )}
 
@@ -142,20 +138,16 @@ export const Input = React.forwardRef<HTMLDivElement, InputProps>(
             aria-invalid={hasError}
             aria-describedby={hasError ? `${inputId}-error` : helperText ? `${inputId}-helper` : undefined}
             className={`
-              block rounded-lg border bg-white
+              block rounded-[14px] border-2 bg-white
               transition-colors duration-200
               placeholder:text-slate-400
-              focus:outline-hidden focus:ring-2 focus:ring-offset-0
+              focus:outline-3 focus:outline-go
               disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed
               ${sizeStyles[size]}
               ${leftIconToUse ? 'pl-10' : ''}
-              ${rightIconToUse || isPassword ? 'pr-10' : ''}
+              ${rightIconToUse || isPassword ? 'pr-12' : ''}
               ${fullWidth ? 'w-full' : ''}
-              ${
-                hasError
-                  ? 'border-red-300 text-red-900 placeholder:text-red-300 focus:border-red-500 focus:ring-red-500'
-                  : 'border-slate-300 text-slate-900 focus:border-blue-500 focus:ring-blue-500'
-              }
+              ${hasError ? 'border-late text-slate-900' : 'border-slate-400 text-slate-900 focus:border-deep'}
             `}
             {...props}
           />
@@ -164,7 +156,7 @@ export const Input = React.forwardRef<HTMLDivElement, InputProps>(
             <button
               type="button"
               onClick={handleTogglePassword}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-hidden focus:text-slate-600"
+              className="absolute right-1 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-slate-500 hover:text-slate-900"
               aria-label={showPassword ? 'Hide password' : 'Show password'}
               tabIndex={-1}
             >
@@ -183,13 +175,13 @@ export const Input = React.forwardRef<HTMLDivElement, InputProps>(
         </div>
 
         {helperText && !hasError && (
-          <p id={`${inputId}-helper`} className="mt-1.5 text-sm text-slate-500">
+          <p id={`${inputId}-helper`} className={hintClass}>
             {helperText}
           </p>
         )}
 
         {hasError && (
-          <p id={`${inputId}-error`} className="mt-1.5 text-sm text-red-600 flex items-center gap-1" role="alert">
+          <p id={`${inputId}-error`} className={`${errorClass} flex items-center gap-1.5`} role="alert">
             <AlertCircle size={14} aria-hidden="true" />
             {error}
           </p>
@@ -249,13 +241,8 @@ export const TextArea = React.forwardRef<HTMLTextAreaElement, TextAreaProps>(
     return (
       <div className={`${fullWidth ? 'w-full' : ''} ${className}`}>
         {label && (
-          <label htmlFor={textareaId} className="block text-sm font-medium text-slate-700 mb-1.5">
+          <label htmlFor={textareaId} className={labelClass}>
             {label}
-            {required && (
-              <span className="text-red-500 ml-1" aria-hidden="true">
-                *
-              </span>
-            )}
           </label>
         )}
 
@@ -268,30 +255,26 @@ export const TextArea = React.forwardRef<HTMLTextAreaElement, TextAreaProps>(
           aria-invalid={hasError}
           aria-describedby={hasError ? `${textareaId}-error` : helperText ? `${textareaId}-helper` : undefined}
           className={`
-            block rounded-lg border bg-white
+            block rounded-[14px] border-2 bg-white
             transition-colors duration-200
-            placeholder:text-slate-400 resize-y min-h-[80px]
-            focus:outline-hidden focus:ring-2 focus:ring-offset-0
+            placeholder:text-slate-400 resize-y min-h-[104px] py-3
+            focus:outline-3 focus:outline-go
             disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed
             ${sizeStyles[size]}
             ${fullWidth ? 'w-full' : ''}
-            ${
-              hasError
-                ? 'border-red-300 text-red-900 placeholder:text-red-300 focus:border-red-500 focus:ring-red-500'
-                : 'border-slate-300 text-slate-900 focus:border-blue-500 focus:ring-blue-500'
-            }
+            ${hasError ? 'border-late text-slate-900' : 'border-slate-400 text-slate-900 focus:border-deep'}
           `}
           {...props}
         />
 
         {helperText && !hasError && (
-          <p id={`${textareaId}-helper`} className="mt-1.5 text-sm text-slate-500">
+          <p id={`${textareaId}-helper`} className={hintClass}>
             {helperText}
           </p>
         )}
 
         {hasError && (
-          <p id={`${textareaId}-error`} className="mt-1.5 text-sm text-red-600 flex items-center gap-1" role="alert">
+          <p id={`${textareaId}-error`} className={`${errorClass} flex items-center gap-1.5`} role="alert">
             <AlertCircle size={14} aria-hidden="true" />
             {error}
           </p>
@@ -352,13 +335,8 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
     return (
       <div className={`${fullWidth ? 'w-full' : ''} ${className}`}>
         {label && (
-          <label htmlFor={selectId} className="block text-sm font-medium text-slate-700 mb-1.5">
+          <label htmlFor={selectId} className={labelClass}>
             {label}
-            {required && (
-              <span className="text-red-500 ml-1" aria-hidden="true">
-                *
-              </span>
-            )}
           </label>
         )}
 
@@ -370,17 +348,13 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
           aria-invalid={hasError}
           aria-describedby={hasError ? `${selectId}-error` : helperText ? `${selectId}-helper` : undefined}
           className={`
-            block rounded-lg border bg-white
+            block rounded-[14px] border-2 bg-white
             transition-colors duration-200
-            focus:outline-hidden focus:ring-2 focus:ring-offset-0
+            focus:outline-3 focus:outline-go
             disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed
             ${sizeStyles[size]}
             ${fullWidth ? 'w-full' : ''}
-            ${
-              hasError
-                ? 'border-red-300 text-red-900 focus:border-red-500 focus:ring-red-500'
-                : 'border-slate-300 text-slate-900 focus:border-blue-500 focus:ring-blue-500'
-            }
+            ${hasError ? 'border-late text-slate-900' : 'border-slate-400 text-slate-900 focus:border-deep'}
           `}
           {...props}
         >
@@ -394,13 +368,13 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
         </select>
 
         {helperText && !hasError && (
-          <p id={`${selectId}-helper`} className="mt-1.5 text-sm text-slate-500">
+          <p id={`${selectId}-helper`} className={hintClass}>
             {helperText}
           </p>
         )}
 
         {hasError && (
-          <p id={`${selectId}-error`} className="mt-1.5 text-sm text-red-600 flex items-center gap-1" role="alert">
+          <p id={`${selectId}-error`} className={`${errorClass} flex items-center gap-1.5`} role="alert">
             <AlertCircle size={14} aria-hidden="true" />
             {error}
           </p>

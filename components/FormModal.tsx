@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { ReactNode, useEffect, useRef, useId } from 'react'
+import { createPortal } from 'react-dom'
 
 interface FormModalProps {
   isOpen: boolean
@@ -17,7 +18,8 @@ export default function FormModal({ isOpen, onClose, title, children, size = 'md
   useEffect(() => {
     if (!isOpen) return
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      // A question on top of the form closes first.
+      if (e.key === 'Escape' && !document.querySelector('[role="alertdialog"]')) onClose()
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
@@ -33,7 +35,10 @@ export default function FormModal({ isOpen, onClose, title, children, size = 'md
     const previouslyFocused = document.activeElement as HTMLElement
 
     // Focus first focusable element
-    const firstFocusable = modal.querySelector<HTMLElement>(focusableSelector)
+    // Start in the first box, not on the Close button.
+    const firstFocusable =
+      modal.querySelector<HTMLElement>('input:not([disabled]):not([type="radio"]), select, textarea') ??
+      modal.querySelector<HTMLElement>(focusableSelector)
     firstFocusable?.focus()
 
     const handleTab = (e: KeyboardEvent) => {
@@ -72,25 +77,26 @@ export default function FormModal({ isOpen, onClose, title, children, size = 'md
     xl: 'max-w-4xl',
   }
 
-  return (
+  // On <body>, so it shows even when it was opened from a menu that has since closed.
+  return createPortal(
     <div className="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby={titleId}>
       {/* Backdrop */}
-      <div className="fixed inset-0 bg-black/50 backdrop-blur-xs transition-opacity" onClick={onClose} />
+      <div className="fixed inset-0 bg-deep/60" onClick={onClose} />
 
       {/* Modal */}
-      <div className="flex min-h-full items-center justify-center p-4">
+      <div className="flex min-h-full items-end justify-center sm:items-center sm:p-4">
         <div
           ref={modalRef}
-          className={`relative w-full ${sizeClasses[size]} bg-white rounded-2xl shadow-2xl transform transition-all`}
+          className={`relative w-full ${sizeClasses[size]} rounded-t-[26px] bg-white sm:rounded-[26px]`}
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-            <h3 id={titleId} className="text-xl font-semibold text-gray-900">
+          <div className="flex items-start justify-between px-5 pt-6 sm:px-8 sm:pt-8">
+            <h2 id={titleId} className="text-[2rem] font-bold leading-tight tracking-[-0.035em] text-gray-900">
               {title}
-            </h3>
+            </h2>
             <button
               onClick={onClose}
-              className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition"
+              className="-mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-slate-700 hover:bg-tint"
               aria-label="Close"
             >
               <X className="h-5 w-5" />
@@ -98,9 +104,10 @@ export default function FormModal({ isOpen, onClose, title, children, size = 'md
           </div>
 
           {/* Content */}
-          <div className="px-6 py-6">{children}</div>
+          <div className="px-5 pb-7 pt-5 sm:px-8 sm:pb-8">{children}</div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

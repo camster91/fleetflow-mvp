@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Users } from 'lucide-react'
+import { Button } from '../ui/Button'
+import { Input } from '../ui/Input'
 
 interface Workspace {
   id: string
@@ -58,16 +59,13 @@ export function TeamWorkspaceSetup({ workspaces, onDone = reloadPage }: Props) {
 
   return (
     <div className="max-w-2xl space-y-6">
-      <section aria-labelledby="team-setup-title" className="rounded-xl border border-slate-200 bg-white p-6">
+      <section aria-labelledby="team-setup-title" className="rounded-[22px] bg-tint p-5 sm:p-7">
         <div className="flex items-start gap-4">
-          <div className="rounded-lg bg-emerald-50 p-3">
-            <Users className="h-6 w-6 text-emerald-700" aria-hidden="true" />
-          </div>
           <div className="flex-1">
-            <h2 id="team-setup-title" className="text-lg font-semibold text-slate-900">
+            <h2 id="team-setup-title" className="text-2xl font-bold tracking-tight text-slate-900">
               {workspaces.length > 0 ? 'Choose a workspace' : 'Work with your team'}
             </h2>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-lg text-slate-600">
               {workspaces.length > 0
                 ? ownsTeam
                   ? 'Open one of your team workspaces to see and invite members.'
@@ -85,7 +83,7 @@ export function TeamWorkspaceSetup({ workspaces, onDone = reloadPage }: Props) {
                   type="button"
                   disabled={busy}
                   onClick={() => void switchTo(workspace.id)}
-                  className="min-h-11 w-full rounded-lg border border-slate-300 px-4 text-left text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+                  className="min-h-11 w-full rounded-2xl bg-white px-4 text-left text-lg font-semibold text-slate-900 hover:bg-slate-100 disabled:opacity-60"
                 >
                   Open {workspace.name}
                 </button>
@@ -96,28 +94,22 @@ export function TeamWorkspaceSetup({ workspaces, onDone = reloadPage }: Props) {
 
         {!ownsTeam ? (
           <form onSubmit={create} className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
-            <label htmlFor="team-name" className="block flex-1 text-sm font-medium text-slate-800">
-              Team name
-              <input
-                id="team-name"
-                required
-                minLength={2}
-                maxLength={80}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="e.g. Northside Deliveries"
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? 'team-name-error' : undefined}
-                className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 px-3"
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={busy}
-              className="min-h-11 rounded-lg bg-emerald-800 px-5 text-sm font-medium text-white disabled:opacity-60"
-            >
+            <Input
+              id="team-name"
+              label="Team name"
+              className="flex-1"
+              fullWidth
+              required
+              minLength={2}
+              maxLength={80}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? 'team-name-error' : undefined}
+            />
+            <Button type="submit" size="lg" disabled={busy}>
               {busy ? 'Creating…' : 'Create team'}
-            </button>
+            </Button>
           </form>
         ) : null}
         {error ? (

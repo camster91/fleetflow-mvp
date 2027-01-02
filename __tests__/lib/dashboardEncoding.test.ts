@@ -7,8 +7,7 @@ describe('dashboard source encoding', () => {
       'pages/dashboard.tsx',
       'pages/api/dashboard/context.ts',
       'components/role-dashboards/CommandCentre.tsx',
-      'components/role-dashboards/AdminDashboard.tsx',
-      'components/role-dashboards/DispatchDashboard.tsx',
+      'components/role-dashboards/TodayBoard.tsx',
       'components/role-dashboards/DriverDashboard.tsx',
       'components/role-dashboards/MaintenanceDashboard.tsx',
     ]

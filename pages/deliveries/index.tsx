@@ -1,60 +1,76 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/router'
-import {
-  Package,
-  Plus,
-  Search,
-  MapPin,
-  Truck,
-  Clock,
-  CheckCircle,
-  Download,
-  Navigation,
-  Edit,
-  Trash2,
-  ChevronDown,
-  AlertCircle,
-} from 'lucide-react'
-import { DeliveryTimeline } from '../../components/DeliveryTimeline'
+import { Download, Plus } from 'lucide-react'
+import toast from 'react-hot-toast'
 import { DashboardLayout } from '../../components/layouts/DashboardLayout'
 import { PageHeader } from '../../components/PageHeader'
-import { Card, StatCard } from '../../components/ui/Card'
-import { Button } from '../../components/ui/Button'
-import { Badge } from '../../components/ui/Badge'
+import { MenuSort, MoreMenu, menuItemClass } from '../../components/MoreMenu'
+import { SidePane } from '../../components/SidePane'
+import { StopPanel } from '../../components/deliveries/StopPanel'
+import { StopRow } from '../../components/deliveries/StopRow'
+import { useStopActions } from '../../components/deliveries/useStopActions'
+import { Button, mainActionClass } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
+import { FilterTabs, SearchBox } from '../../components/ui/SearchBox'
 import { SkeletonTable } from '../../components/ui/Skeleton'
 import { InlineAlert } from '../../components/ui/Alert'
-import { FadeIn } from '../../components/ui/FadeIn'
 import * as api from '../../services/apiService'
-import type { Delivery, Vehicle, Client } from '../../services/apiService'
+import type { Delivery } from '../../services/apiService'
 import { notify } from '../../services/notifications'
 import DeliveryFormModal from '../../components/DeliveryFormModal'
 import BestRouteButton from '../../components/BestRouteButton'
-import { useConfirmDialog } from '../../components/ui/ConfirmDialog'
-import toast from 'react-hot-toast'
-import { useDataFetch } from '../../hooks/useDataFetch'
 import { usePaginatedList } from '../../hooks/usePaginatedList'
 import { Pagination, SortSelect, type SortOption } from '../../components/ui/Pagination'
 import { useRecordQuery } from '../../hooks/useRecordQuery'
 import { useWorkspaceRole } from '../../hooks/useWorkspaceRole'
-import { canManageDeliveries } from '../../lib/permissions'
+import { canManageDeliveries, canManageTeam } from '../../lib/permissions'
+import { STOP_WORDS, stopKind } from '../../lib/stops'
 
 const SORT_OPTIONS: SortOption[] = [
   { value: '', label: 'Newest first' },
   { value: 'createdAt', label: 'Oldest first', order: 'asc' },
-  { value: 'customer', label: 'Customer (A–Z)', order: 'asc' },
-  { value: 'scheduledTime', label: 'Scheduled time', order: 'asc' },
+  { value: 'scheduledTime', label: 'Time', order: 'asc' },
+  { value: 'customer', label: 'Name (A to Z)', order: 'asc' },
   { value: 'status', label: 'Status', order: 'asc' },
 ]
 
-/** The filters most people use, as chips. `on-road` and `problem` each cover two statuses. */
-const STATUS_FILTERS = [
-  ['pending', 'Pending'],
-  ['on-road', 'On the road'],
-  ['problem', 'Problems'],
-  ['delivered', 'Delivered'],
-] as const
-const STATUS_FILTER_LABELS: Record<string, string> = Object.fromEntries(STATUS_FILTERS)
+/** `on-road` and `problem` each cover two statuses. */
+const FILTERS = [
+  { value: 'all', label: 'All' },
+  { value: 'pending', label: 'Planned' },
+  { value: 'on-road', label: 'On the way' },
+  { value: 'problem', label: 'Problems' },
+  { value: 'delivered', label: 'Delivered' },
+  { value: 'cancelled', label: 'Cancelled' },
+]
+
+/** Filters that links and bookmarks can still carry, without a button of their own. */
+const OTHER_FILTERS: Record<string, string> = {
+  'picked-up': 'Picked up',
+  'in-transit': 'On the way now',
+  failed: 'Problem',
+  delayed: 'Late',
+}
+
+function exportDeliveries(params: api.ListParams) {
+  Promise.all([import('../../lib/csvExport'), api.getAllMatching<Delivery>('/api/deliveries', params)])
+    .then(([{ downloadCSV }, rows]) =>
+      downloadCSV(
+        'deliveries',
+        rows.map((d) => ({
+          Customer: d.customer,
+          Address: d.address,
+          Driver: d.driver,
+          Status: STOP_WORDS[stopKind(d)],
+          Scheduled: d.scheduledTime || '',
+          'Completed Time': d.completedTime || '',
+        }))
+      )
+    )
+    .catch((error: unknown) =>
+      toast.error(error instanceof Error ? error.message : 'The spreadsheet could not be made')
+    )
+}
 
 export default function DeliveriesPage() {
   const router = useRouter()
@@ -63,41 +79,44 @@ export default function DeliveriesPage() {
     filterKeys: ['status'],
     sortKeys: ['createdAt', 'customer', 'scheduledTime', 'status'],
   })
-  const { rows: deliveries, loading: isLoading, error: fetchError, lastUpdated, refetch: loadList, summary } = list
-  // Vehicles and clients only feed the form pickers. Roles that may not list
-  // them (drivers cannot read clients) must still see their deliveries.
-  const { data: lookups, refetch: loadLookups } = useDataFetch(
-    async () => {
-      const [v, c] = await Promise.all([
-        api.getVehicles().catch(() => [] as Vehicle[]),
-        api.getClients().catch(() => [] as Client[]),
-      ])
-      return { vehicles: v, clients: c }
-    },
-    { vehicles: [] as Vehicle[], clients: [] as Client[] },
-    []
-  )
-  const { vehicles, clients } = lookups
-  const loadData = useCallback(
-    async (options?: { background?: boolean }) => {
-      await Promise.all([loadList(options), loadLookups(options)])
-    },
-    [loadList, loadLookups]
-  )
-  const [isFormOpen, setIsFormOpen] = useState(false)
-  const [editingDelivery, setEditingDelivery] = useState<Delivery | null>(null)
-  const { openConfirm } = useConfirmDialog()
+  const { rows: deliveries, loading, error: fetchError, refetch, summary, isFiltered } = list
   const { role, loading: roleLoading } = useWorkspaceRole()
   const canManage = role !== null && canManageDeliveries(role)
-  const [expandedTimeline, setExpandedTimeline] = useState<string | null>(null)
-  const lastPolled = lastUpdated ?? new Date()
+  // The open stop is kept whole, so it stays open when it moves off this page of the list.
+  const [opened, setOpened] = useState<Delivery | null>(null)
+  const [form, setForm] = useState<{
+    open: boolean
+    stop?: Delivery
+    prefill?: Partial<Pick<Delivery, 'status' | 'notes'>>
+  }>({ open: false })
+  const reload = useCallback(async () => {
+    await refetch()
+    setOpened(null)
+  }, [refetch])
+  const actions = useStopActions(reload)
+  const selected = opened ? (deliveries.find((stop) => stop.id === opened.id) ?? opened) : null
 
-  // Poll every 30 seconds in the background: keep the current list on screen,
-  // and pause while the tab is hidden (refresh once when it becomes visible).
+  // Once it has left the list, the open stop is looked up by itself, so the panel never shows an old status.
+  const strayId = opened && !loading && !deliveries.some((stop) => stop.id === opened.id) ? opened.id : null
   useEffect(() => {
-    // Only the visible page is re-polled; picker lookups refresh on saves.
+    if (!strayId) return
+    let active = true
+    fetch(`/api/deliveries/${encodeURIComponent(strayId)}`)
+      .then(async (response) => {
+        if (!active) return
+        if (response.ok) setOpened((await response.json()) as Delivery)
+        else if (response.status === 404) setOpened(null)
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [strayId, deliveries])
+
+  // Refresh quietly every 30 seconds, and once when someone comes back to the page.
+  useEffect(() => {
     const poll = () => {
-      if (!document.hidden) void loadList({ background: true })
+      if (!document.hidden) void refetch({ background: true })
     }
     const interval = setInterval(poll, 30000)
     document.addEventListener('visibilitychange', poll)
@@ -105,448 +124,169 @@ export default function DeliveriesPage() {
       clearInterval(interval)
       document.removeEventListener('visibilitychange', poll)
     }
-  }, [loadList])
+  }, [refetch])
 
-  const minutesAgo = Math.floor((Date.now() - lastPolled.getTime()) / 60000)
-
-  const isStale = (delivery: Delivery) => {
-    if (delivery.status !== 'in-transit' && delivery.status !== 'pending') return false
-    // Use scheduledTime or estimatedArrival as staleness proxy since updatedAt isn't exposed
-    const ref = delivery.estimatedArrival || delivery.scheduledTime
-    if (!ref) return false
-    return Date.now() - new Date(ref).getTime() > 2 * 60 * 60 * 1000
+  const openStop = (stop: Delivery) => {
+    // A driver's own page for the stop has the buttons they need on the road.
+    if (role === 'DRIVER') void router.push(`/driver/delivery/${encodeURIComponent(stop.id)}`)
+    else setOpened(stop.id === opened?.id ? null : stop)
   }
 
-  const filtered = deliveries
-  const { searchInput: searchQuery, setSearchInput: setSearchQuery, filters, setFilter, isFiltered } = list
-  const statusFilter = filters.status || 'all'
-  const statusCount = (status: string) => summary?.byStatus?.[status] ?? 0
-
-  // Stat cards and chip counts cover every delivery in scope, not just this page.
-  const stats = [
-    {
-      title: 'Total',
-      value: summary?.total ?? 0,
-      icon: <Package className="h-6 w-6 text-blue-600" />,
-      iconBgColor: 'bg-blue-50',
-    },
-    {
-      title: 'On the road',
-      value: statusCount('on-road'),
-      icon: <Truck className="h-6 w-6 text-blue-600" />,
-      iconBgColor: 'bg-blue-50',
-    },
-    {
-      title: 'Pending',
-      value: statusCount('pending'),
-      icon: <Clock className="h-6 w-6 text-amber-600" />,
-      iconBgColor: 'bg-amber-50',
-    },
-    {
-      title: 'Delivered',
-      value: statusCount('delivered'),
-      icon: <CheckCircle className="h-6 w-6 text-emerald-600" />,
-      iconBgColor: 'bg-emerald-50',
-    },
-  ]
-
-  const handleEdit = (d: Delivery) => {
-    const rawStatus = Array.isArray(router.query.status) ? router.query.status[0] : router.query.status
-    const rawNotes = Array.isArray(router.query.notes) ? router.query.notes[0] : router.query.notes
-    const status =
-      rawStatus && ['pending', 'in-transit', 'delivered', 'cancelled'].includes(rawStatus)
-        ? (rawStatus as Delivery['status'])
-        : d.status
-    setEditingDelivery({ ...d, status, ...(typeof rawNotes === 'string' ? { notes: rawNotes.slice(0, 2000) } : {}) })
-    setIsFormOpen(true)
+  // An edit link may say what to change; the Edit button never does, since `status` is also the list's filter.
+  const editFromLink = (stop: Delivery) => {
+    const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)
+    const status = one(router.query.status)
+    const notes = one(router.query.notes)
+    setForm({
+      open: true,
+      stop,
+      prefill: {
+        ...(status && ['pending', 'in-transit', 'delivered', 'cancelled'].includes(status)
+          ? { status: status as Delivery['status'] }
+          : {}),
+        ...(typeof notes === 'string' ? { notes: notes.slice(0, 2000) } : {}),
+      },
+    })
   }
   useRecordQuery({
     records: deliveries,
     // Wait for the workspace role too: edit links open the editor only for managers.
-    loading: isLoading || roleLoading,
+    loading: loading || roleLoading,
     resource: 'deliveries',
     // Only roles that may update deliveries get the edit form from a deep link.
-    onMatch: canManage ? handleEdit : () => undefined,
-    onEdit: canManage ? handleEdit : undefined,
+    onMatch: canManage ? editFromLink : () => undefined,
+    onEdit: canManage ? editFromLink : undefined,
     onUnavailable: () => toast.error('This record is unavailable or you no longer have access.'),
     // Edit links carry form prefills under list-filter names; drop them with the link.
     editPrefillKeys: ['status', 'notes'],
   })
-  const handleDelete = (d: Delivery) => {
-    void openConfirm({
-      title: 'Delete Delivery',
-      variant: 'danger',
-      message: `Delete delivery for "${d.customer}"? This cannot be undone.`,
-      onConfirm: async () => {
-        try {
-          await api.deleteDelivery(d.id)
-          notify.success(`Delivery for "${d.customer}" deleted`)
-          await loadData()
-        } catch (err: unknown) {
-          toast.error(err instanceof Error ? err.message : 'Failed to delete delivery')
-          throw err
-        }
-      },
-    })
-  }
 
-  const getStatusBadge = (status: string) => {
-    if (status === 'delivered') return <Badge variant="success">Delivered</Badge>
-    if (status === 'in-transit') return <Badge variant="primary">In Transit</Badge>
-    if (status === 'picked-up') return <Badge variant="primary">Picked Up</Badge>
-    if (status === 'pending') return <Badge variant="warning">Pending</Badge>
-    if (status === 'failed') return <Badge variant="error">Problem</Badge>
-    if (status === 'delayed') return <Badge variant="error">Running Late</Badge>
-    if (status === 'cancelled') return <Badge>Cancelled</Badge>
-    return <Badge>{status}</Badge>
-  }
-
-  const getProgressColor = (status: string) => {
-    if (status === 'delivered') return 'bg-emerald-500'
-    if (status === 'in-transit' || status === 'picked-up') return 'bg-blue-500'
-    if (status === 'failed' || status === 'delayed') return 'bg-red-500'
-    return 'bg-amber-500'
-  }
+  const filter = list.filters.status || 'all'
+  const counts = summary?.byStatus
+  const tabs = [
+    ...FILTERS.map((item) =>
+      // Counts only where they ask for something; the rest is noise.
+      ['pending', 'on-road', 'problem'].includes(item.value) ? { ...item, count: counts?.[item.value] } : item
+    ),
+    ...(OTHER_FILTERS[filter] ? [{ value: filter, label: OTHER_FILTERS[filter] }] : []),
+  ]
 
   return (
-    <DashboardLayout breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Deliveries' }]}>
+    <DashboardLayout breadcrumbs={[{ label: 'Today', href: '/dashboard' }, { label: 'Deliveries' }]}>
       <PageHeader
-        title="Delivery Management"
-        subtitle="Track and manage all your deliveries in real-time"
+        title="Deliveries"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              iconLeft={<Download className="h-4 w-4" />}
-              onClick={() => {
-                Promise.all([
-                  import('../../lib/csvExport'),
-                  api.getAllMatching<Delivery>('/api/deliveries', list.queryParams),
-                ])
-                  .then(([{ downloadCSV }, rows]) => {
-                    downloadCSV(
-                      'deliveries',
-                      rows.map((d) => ({
-                        Customer: d.customer,
-                        Address: d.address,
-                        Driver: d.driver,
-                        Status: d.status,
-                        Progress: d.progress + '%',
-                        'Completed Time': d.completedTime || '',
-                      }))
-                    )
-                  })
-                  .catch((err: unknown) =>
-                    toast.error(err instanceof Error ? err.message : 'Failed to export deliveries')
-                  )
-              }}
-            >
-              Export CSV
-            </Button>
-            {canManage && <BestRouteButton />}
+          <>
+            <MoreMenu>
+              {canManage && <BestRouteButton />}
+              <button type="button" className={menuItemClass} onClick={() => exportDeliveries(list.queryParams)}>
+                <Download className="h-5 w-5" aria-hidden="true" />
+                Download as a spreadsheet
+              </button>
+              <MenuSort>
+                <SortSelect
+                  id="delivery-sort"
+                  options={SORT_OPTIONS}
+                  sort={list.sort}
+                  order={list.order}
+                  onChange={list.setSort}
+                />
+              </MenuSort>
+            </MoreMenu>
             {canManage && (
               <Button
-                variant="primary"
-                size="sm"
-                iconLeft={<Plus className="h-4 w-4" />}
-                onClick={() => setIsFormOpen(true)}
+                className={mainActionClass}
+                iconLeft={<Plus className="h-5 w-5" />}
+                onClick={() => setForm({ open: true })}
               >
-                New Delivery
+                New delivery
               </Button>
             )}
-          </div>
+          </>
         }
       />
 
       {fetchError && (
         <InlineAlert
           type="error"
-          title={
-            deliveries.length > 0
-              ? 'Couldn’t refresh deliveries — showing the last loaded list'
-              : 'Couldn’t load deliveries'
-          }
+          title={deliveries.length > 0 ? 'This list may be a little old' : 'Your deliveries didn’t load'}
           className="mb-4"
           actionLabel="Try again"
-          onAction={() => void loadData()}
+          onAction={() => void refetch()}
         >
           {fetchError}
         </InlineAlert>
       )}
 
-      {/* Stats */}
-      <div className="mb-6">
-        <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 snap-x sm:hidden">
-          {stats.map((s) => (
-            <div
-              key={s.title}
-              className="snap-start shrink-0 w-40 bg-white rounded-xl shadow-xs border border-slate-100 p-4"
-            >
-              <div className={`inline-flex p-2 rounded-lg ${s.iconBgColor} mb-2`}>{s.icon}</div>
-              <p className="text-xl font-bold text-slate-900">{s.value}</p>
-              <p className="text-xs text-slate-500 mt-0.5">{s.title}</p>
-            </div>
-          ))}
+      <div className="mb-3 grid gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <SearchBox label="Search deliveries" value={list.searchInput} onChange={list.setSearchInput} />
         </div>
-        <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {stats.map((s) => (
-            <StatCard key={s.title} {...s} />
-          ))}
-        </div>
+        <FilterTabs options={tabs} value={filter} onChange={(value) => list.setFilter('status', value)} />
       </div>
 
-      {/* Filters */}
-      <Card className="mb-6">
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <input
-              type="search"
-              aria-label="Search deliveries"
-              placeholder="Search deliveries..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full min-h-11 pl-10 pr-4 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-900"
-            />
-          </div>
-          <select
-            aria-label="Filter by status"
-            value={statusFilter}
-            onChange={(e) => setFilter('status', e.target.value)}
-            className="min-h-11 px-3 py-2 border border-slate-300 rounded-lg text-sm"
-          >
-            <option value="all">All Status</option>
-            {STATUS_FILTERS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-            <option value="picked-up">Picked Up</option>
-            <option value="in-transit">In Transit</option>
-            <option value="failed">Problem</option>
-            <option value="delayed">Running Late</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
-          <SortSelect
-            id="delivery-sort"
-            options={SORT_OPTIONS}
-            sort={list.sort}
-            order={list.order}
-            onChange={list.setSort}
-          />
-        </div>
-        <div className="flex flex-wrap gap-2 mt-4">
-          {(['all', ...STATUS_FILTERS.map(([value]) => value)] as string[]).map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={statusFilter === s}
-              onClick={() => setFilter('status', s)}
-              className={`min-h-11 px-4 py-1.5 rounded-full text-sm font-medium transition-all ${statusFilter === s ? 'bg-blue-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-            >
-              {s === 'all' ? 'All Deliveries' : STATUS_FILTER_LABELS[s]}
-              {s !== 'all' && <span className="ml-2 text-sm">({statusCount(s)})</span>}
-            </button>
-          ))}
-        </div>
-      </Card>
-
-      {/* Last Updated Indicator */}
-      <div className="flex items-center justify-end mb-3 text-xs text-slate-400">
-        <Clock className="h-3 w-3 mr-1" />
-        Last updated {minutesAgo === 0 ? 'just now' : `${minutesAgo} min${minutesAgo > 1 ? 's' : ''} ago`}
-      </div>
-
-      {isLoading && deliveries.length === 0 ? (
-        <SkeletonTable rows={5} columns={5} />
-      ) : filtered.length === 0 ? (
-        <Card>
-          <EmptyState
-            type={isFiltered ? 'search' : 'data'}
-            title={isFiltered ? 'No results found' : 'No deliveries yet'}
-            description={
-              isFiltered ? 'Try adjusting your search or filters' : 'Create your first delivery to start tracking'
-            }
-            actionLabel={!isFiltered && canManage ? 'Create Delivery' : undefined}
-            onAction={!isFiltered && canManage ? () => setIsFormOpen(true) : undefined}
-          />
-        </Card>
+      {loading && deliveries.length === 0 ? (
+        <SkeletonTable rows={5} columns={3} />
+      ) : deliveries.length === 0 ? (
+        <EmptyState
+          type={isFiltered ? 'search' : 'data'}
+          title={isFiltered ? 'Nothing matches' : 'No deliveries yet'}
+          description={
+            isFiltered
+              ? 'Try another word, or go back to All.'
+              : canManage
+                ? 'Add the first one with where it is going and what time.'
+                : 'Your stops show up here as soon as they’re given to you.'
+          }
+        />
       ) : (
         <>
-          <div className="space-y-4">
-            {filtered.map((delivery, index) => (
-              <FadeIn key={delivery.id} delay={Math.min(index * 40, 240)}>
-                <Card hover className={isStale(delivery) ? 'ring-2 ring-amber-300' : ''}>
-                  {isStale(delivery) && (
-                    <div className="flex items-center gap-1.5 text-xs text-amber-600 bg-amber-50 rounded-lg px-2.5 py-1.5 mb-3">
-                      <AlertCircle className="h-3.5 w-3.5" />
-                      No update in 2+ hours
-                    </div>
-                  )}
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div className="flex items-start space-x-4">
-                      <div
-                        className={`p-3 rounded-xl ${delivery.status === 'delivered' ? 'bg-emerald-50 text-emerald-600' : delivery.status === 'in-transit' ? 'bg-blue-50 text-blue-600' : 'bg-amber-50 text-amber-600'}`}
-                      >
-                        <Package className="h-6 w-6" />
-                      </div>
-                      <div>
-                        <div className="flex items-center space-x-2">
-                          <h3 className="font-semibold text-slate-900">{delivery.customer}</h3>
-                          {getStatusBadge(delivery.status)}
-                        </div>
-                        <div className="flex items-center text-sm text-slate-500 mt-1">
-                          <MapPin className="h-4 w-4 mr-1" />
-                          {delivery.address}
-                        </div>
-                        <div className="flex items-center space-x-4 mt-2 text-sm text-slate-500">
-                          <span className="flex items-center">
-                            <Truck className="h-4 w-4 mr-1" />
-                            {delivery.driver}
-                          </span>
-                          <span className="flex items-center">
-                            <Package className="h-4 w-4 mr-1" />
-                            {delivery.items} items
-                          </span>
-                          {delivery.estimatedArrival && (
-                            <span className="flex items-center">
-                              <Clock className="h-4 w-4 mr-1" />
-                              ETA:{' '}
-                              {new Date(delivery.estimatedArrival).toLocaleTimeString([], {
-                                hour: '2-digit',
-                                minute: '2-digit',
-                              })}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex-1 max-w-sm">
-                      <div className="flex justify-between text-sm mb-1">
-                        <span className="text-slate-500">Progress</span>
-                        <span className="font-medium">{delivery.progress}%</span>
-                      </div>
-                      <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${getProgressColor(delivery.status)}`}
-                          style={{ width: `${delivery.progress}%` }}
-                        />
-                      </div>
-                    </div>
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        iconLeft={<Navigation className="h-4 w-4" />}
-                        onClick={() =>
-                          window.open(`https://maps.google.com/?q=${encodeURIComponent(delivery.address)}`, '_blank')
-                        }
-                      >
-                        Navigate
-                      </Button>
-                      {canManage && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          iconLeft={<Edit className="h-4 w-4" />}
-                          onClick={() => handleEdit(delivery)}
-                        >
-                          Edit
-                        </Button>
-                      )}
-                      {canManage && delivery.status !== 'delivered' && (
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          onClick={async () => {
-                            try {
-                              await api.updateDelivery(delivery.id, {
-                                status: 'delivered',
-                                progress: 100,
-                                completedTime: new Date().toISOString(),
-                              })
-                              notify.success(`Delivery for ${delivery.customer} marked as delivered`)
-                              await loadData()
-                            } catch (err: unknown) {
-                              toast.error(err instanceof Error ? err.message : 'Failed to update delivery')
-                            }
-                          }}
-                        >
-                          Mark Delivered
-                        </Button>
-                      )}
-                      {canManage && (
-                        <button
-                          onClick={() => handleDelete(delivery)}
-                          className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                          aria-label="Delete delivery"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  {/* Timeline Toggle */}
-                  <button
-                    onClick={() => setExpandedTimeline(expandedTimeline === delivery.id ? null : delivery.id)}
-                    className="mt-3 flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700"
-                  >
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 transition-transform ${expandedTimeline === delivery.id ? 'rotate-180' : ''}`}
-                    />
-                    {expandedTimeline === delivery.id ? 'Hide' : 'Show'} Timeline
-                  </button>
-                  {expandedTimeline === delivery.id && (
-                    <div className="mt-3 pt-3 border-t border-slate-100">
-                      <DeliveryTimeline deliveryId={delivery.id} />
-                    </div>
-                  )}
-                </Card>
-              </FadeIn>
+          <div>
+            {deliveries.map((stop) => (
+              <StopRow key={stop.id} stop={stop} showState selected={stop.id === selected?.id} onOpen={openStop} />
             ))}
           </div>
-          <Card className="mt-4">
-            <Pagination
-              label="deliveries"
-              page={list.page}
-              pageSize={list.pageSize}
-              total={list.total}
-              onPageChange={list.setPage}
-              onPageSizeChange={list.setPageSize}
-              disabled={isLoading}
-            />
-          </Card>
+          <Pagination
+            className="mt-6"
+            label="deliveries"
+            page={list.page}
+            pageSize={list.pageSize}
+            total={list.total}
+            onPageChange={list.setPage}
+            onPageSizeChange={list.setPageSize}
+            disabled={loading}
+          />
         </>
       )}
 
-      {canManage && (
-        <button
-          onClick={() => setIsFormOpen(true)}
-          className="fixed bottom-20 right-4 z-30 lg:hidden flex items-center justify-center w-14 h-14 bg-blue-600 text-white rounded-full shadow-lg active:scale-95 transition-transform"
-          aria-label="New delivery"
-          style={{ touchAction: 'manipulation' }}
-        >
-          <Plus className="h-6 w-6" />
-        </button>
+      {role !== 'DRIVER' && (
+        <SidePane label="Delivery" open={!!selected} onClose={() => setOpened(null)}>
+          {selected ? (
+            <StopPanel
+              key={selected.id}
+              stop={selected}
+              canManage={canManage}
+              onClose={() => setOpened(null)}
+              onAssign={actions.assign}
+              onDeliver={actions.deliver}
+              onEdit={(stop) => setForm({ open: true, stop })}
+              canInvite={role !== null && canManageTeam(role)}
+              onDelete={(stop) => actions.remove(stop, () => setOpened(null))}
+            />
+          ) : (
+            <p className="text-lg text-slate-600">Pick a delivery to see its details, driver and history.</p>
+          )}
+        </SidePane>
       )}
 
       <DeliveryFormModal
-        isOpen={isFormOpen}
-        onClose={() => {
-          setIsFormOpen(false)
-          setEditingDelivery(null)
-        }}
-        delivery={editingDelivery ?? undefined}
-        clients={clients}
-        vehicles={vehicles}
-        onSubmit={async (delivery) => {
-          notify.success(
-            editingDelivery
-              ? `Delivery for "${delivery.customer}" updated`
-              : `Delivery for "${delivery.customer}" created`
-          )
-          await loadData()
+        isOpen={form.open}
+        onClose={() => setForm({ open: false })}
+        delivery={form.stop}
+        prefill={form.prefill}
+        onSubmit={async (stop) => {
+          notify.success(form.stop ? `${stop.customer} saved` : `${stop.customer} added`)
+          await reload()
         }}
       />
     </DashboardLayout>

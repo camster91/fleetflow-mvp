@@ -2,40 +2,12 @@ import { toast } from 'react-hot-toast'
 import { useState, useCallback } from 'react'
 import { useRouter } from 'next/router'
 import Head from 'next/head'
-import {
-  Package,
-  MapPin,
-  FileText,
-  CheckCircle,
-  Truck,
-  AlertTriangle,
-  ArrowLeft,
-  Navigation,
-  Loader2,
-  DoorOpen,
-  SquareParking,
-} from 'lucide-react'
+import { ArrowLeft, Check, Loader2, Navigation } from 'lucide-react'
+import { DeliveryTimeline } from '../../../components/DeliveryTimeline'
 import { useDataFetch } from '../../../hooks/useDataFetch'
 import type { Delivery } from '../../../services/apiService'
 import { promptAction } from '../../../services/notifications'
-
-const STATUS_LABELS: Record<string, string> = {
-  pending: 'Pending',
-  'picked-up': 'Picked Up',
-  'in-transit': 'In Transit',
-  delivered: 'Delivered',
-  failed: 'Failed',
-  cancelled: 'Cancelled',
-}
-
-const STATUS_COLORS: Record<string, string> = {
-  pending: 'bg-amber-100 text-amber-800',
-  'picked-up': 'bg-blue-100 text-blue-800',
-  'in-transit': 'bg-blue-100 text-blue-800',
-  delivered: 'bg-emerald-100 text-emerald-800',
-  failed: 'bg-red-100 text-red-800',
-  cancelled: 'bg-slate-100 text-slate-800',
-}
+import { stopTime } from '../../../lib/stops'
 
 function getGeoLocation(): Promise<{ latitude: number; longitude: number } | null> {
   if (typeof navigator === 'undefined' || !navigator.geolocation) return Promise.resolve(null)
@@ -93,172 +65,136 @@ export default function DriverDeliveryPage() {
     [id, updating, refetch]
   )
 
-  const isComplete = delivery && ['delivered', 'failed', 'cancelled'].includes(delivery.status)
+  const finished = !!delivery && ['delivered', 'failed', 'cancelled'].includes(delivery.status)
+  const big =
+    'flex min-h-16 w-full items-center justify-center gap-2.5 rounded-full text-xl font-semibold disabled:opacity-60'
+  const due = delivery && stopTime(delivery.scheduledTime || delivery.estimatedArrival)
+  const facts: [string, string][] = delivery
+    ? [
+        ['Bring', `${delivery.items} ${delivery.items === 1 ? 'item' : 'items'}`],
+        ...(delivery.dropoffInstructions ? [['At the door', delivery.dropoffInstructions] as [string, string]] : []),
+        ...(delivery.parkingInstructions ? [['Parking', delivery.parkingInstructions] as [string, string]] : []),
+        ...(delivery.notes ? [['Notes', delivery.notes] as [string, string]] : []),
+      ]
+    : []
 
   return (
     <>
       <Head>
-        <title>Delivery - Stopline</title>
+        <title>{delivery ? `${delivery.customer} | Stopline` : 'Stop | Stopline'}</title>
       </Head>
-      <div className="min-h-screen bg-slate-50 flex flex-col">
-        {/* Header */}
-        <div className="bg-white border-b border-slate-200 px-4 py-3 flex items-center gap-3">
+      <div className="min-h-dvh bg-deep text-white">
+        <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col px-5 pb-8 pt-3">
           <button
             onClick={() => router.push('/dashboard')}
-            aria-label="Back to your stops"
-            className="p-2 -ml-2 rounded-lg hover:bg-slate-100"
+            className="-ml-1 flex min-h-12 items-center gap-2 self-start text-lg font-medium text-blue-200"
           >
-            <ArrowLeft className="h-5 w-5 text-slate-600" />
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+            Your stops
           </button>
-          <h1 className="text-lg font-semibold text-slate-900 truncate">{delivery?.customer || 'Stop'}</h1>
+
+          {(loading || !id) && !delivery ? (
+            <div className="grid flex-1 place-items-center" role="status" aria-label="Loading this stop">
+              <Loader2 className="h-8 w-8 animate-spin text-go" />
+            </div>
+          ) : !delivery ? (
+            <div className="mt-10">
+              <h1 className="text-4xl font-bold leading-none tracking-[-0.04em]">
+                This stop isn&apos;t yours any more
+              </h1>
+              <p className="mt-3 text-lg text-blue-200">
+                It may have gone to another driver, or the page didn&apos;t load. Go back to see your stops.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="mt-5">
+                {due && !finished && <p className="text-lg text-blue-200">By {due}</p>}
+                <h1 className="mb-3 mt-1.5 text-balance break-words text-[2.75rem] font-bold leading-[0.98] tracking-[-0.045em]">
+                  {delivery.customer}
+                </h1>
+                <p className="text-[1.4rem] leading-snug tracking-[-0.015em]">{delivery.address}</p>
+              </div>
+              <dl className="my-7 grid gap-4">
+                {facts.map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-blue-300">{label}</dt>
+                    <dd className="whitespace-pre-line text-xl font-medium leading-snug">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <details className="mb-7">
+                <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold underline underline-offset-4">
+                  History
+                </summary>
+                <div className="mt-2 rounded-2xl bg-white p-5 text-slate-900">
+                  <DeliveryTimeline key={delivery.status} deliveryId={delivery.id} />
+                </div>
+              </details>
+
+              <div className="mt-auto grid gap-3">
+                {finished ? (
+                  <>
+                    <p className="flex items-center gap-3 text-2xl font-bold" role="status">
+                      {delivery.status === 'delivered' && <Check className="h-7 w-7 text-go" aria-hidden="true" />}
+                      {delivery.status === 'delivered'
+                        ? `Delivered${stopTime(delivery.completedTime) ? ` at ${stopTime(delivery.completedTime)}` : ''}`
+                        : delivery.status === 'cancelled'
+                          ? 'This stop was cancelled'
+                          : 'The office knows about the problem'}
+                    </p>
+                    <button onClick={() => router.push('/dashboard')} className={`${big} bg-go text-deep`}>
+                      Next stop
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <a
+                      href={`https://maps.google.com/?q=${encodeURIComponent(delivery.address)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`${big} bg-deep-2`}
+                    >
+                      <Navigation className="h-5 w-5" aria-hidden="true" />
+                      Directions
+                    </a>
+                    {delivery.status === 'pending' ? (
+                      <button
+                        onClick={() => updateStatus('picked-up')}
+                        disabled={updating}
+                        className={`${big} bg-go text-deep`}
+                      >
+                        {updating && <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />}
+                        Picked up
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => updateStatus('delivered')}
+                          disabled={updating}
+                          className={`${big} bg-go text-deep`}
+                        >
+                          {updating && <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />}
+                          Delivered
+                        </button>
+                        <button
+                          onClick={async () => {
+                            const notes = await promptAction('Tell the office in a few words.', '', 'What went wrong?')
+                            if (notes) updateStatus('failed', notes)
+                          }}
+                          disabled={updating}
+                          className="mx-auto min-h-12 px-4 text-lg font-semibold text-[#f2b8b1] underline underline-offset-4 disabled:opacity-60"
+                        >
+                          Something is wrong
+                        </button>
+                      </>
+                    )}
+                  </>
+                )}
+              </div>
+            </>
+          )}
         </div>
-
-        {loading ? (
-          <div className="flex-1 flex items-center justify-center">
-            <Loader2 className="h-8 w-8 text-blue-600 animate-spin" />
-          </div>
-        ) : !delivery ? (
-          <div className="flex-1 flex items-center justify-center p-4">
-            <p className="text-slate-500">Delivery not found</p>
-          </div>
-        ) : (
-          <div className="flex-1 flex flex-col p-4 gap-4 max-w-lg mx-auto w-full">
-            {/* Status Badge */}
-            <div className="flex items-center justify-between">
-              <span
-                className={`px-3 py-1.5 rounded-full text-sm font-medium ${STATUS_COLORS[delivery.status] || 'bg-slate-100 text-slate-800'}`}
-              >
-                {STATUS_LABELS[delivery.status] || delivery.status}
-              </span>
-              {(delivery.scheduledTime || delivery.estimatedArrival) && (
-                <span className="text-sm text-slate-500">
-                  {delivery.scheduledTime ? 'Due ' : 'ETA '}
-                  {new Date((delivery.scheduledTime || delivery.estimatedArrival) as string).toLocaleTimeString([], {
-                    hour: 'numeric',
-                    minute: '2-digit',
-                  })}
-                </span>
-              )}
-            </div>
-
-            {/* Customer Info */}
-            <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
-              <div className="flex items-start gap-3">
-                <Package className="h-5 w-5 text-slate-400 mt-0.5 shrink-0" />
-                <div>
-                  <p className="font-semibold text-slate-900">{delivery.customer}</p>
-                  <p className="text-sm text-slate-500">
-                    {delivery.items} item{delivery.items !== 1 ? 's' : ''}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <MapPin className="h-5 w-5 text-slate-400 mt-0.5 shrink-0" />
-                <div>
-                  <p className="text-sm text-slate-700">{delivery.address}</p>
-                  <button
-                    onClick={() =>
-                      window.open(`https://maps.google.com/?q=${encodeURIComponent(delivery.address)}`, '_blank')
-                    }
-                    className="mt-1 text-sm text-blue-600 font-medium flex items-center gap-1"
-                  >
-                    <Navigation className="h-3.5 w-3.5" /> Navigate
-                  </button>
-                </div>
-              </div>
-
-              {delivery.notes && (
-                <div className="flex items-start gap-3">
-                  <FileText className="h-5 w-5 text-slate-400 mt-0.5 shrink-0" />
-                  <p className="text-sm text-slate-700">{delivery.notes}</p>
-                </div>
-              )}
-            </div>
-
-            {/* What the driver needs at the door, entered by dispatch */}
-            {(delivery.dropoffInstructions || delivery.parkingInstructions) && (
-              <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
-                {delivery.dropoffInstructions && (
-                  <div className="flex items-start gap-3">
-                    <DoorOpen className="h-5 w-5 text-slate-400 mt-0.5 shrink-0" aria-hidden="true" />
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Drop-off</p>
-                      <p className="text-sm text-slate-800 whitespace-pre-line">{delivery.dropoffInstructions}</p>
-                    </div>
-                  </div>
-                )}
-                {delivery.parkingInstructions && (
-                  <div className="flex items-start gap-3">
-                    <SquareParking className="h-5 w-5 text-slate-400 mt-0.5 shrink-0" aria-hidden="true" />
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Parking</p>
-                      <p className="text-sm text-slate-800 whitespace-pre-line">{delivery.parkingInstructions}</p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Action Buttons */}
-            <div className="mt-auto space-y-3 pb-4">
-              {isComplete ? (
-                <div
-                  className={`text-center py-6 rounded-xl ${delivery.status === 'delivered' ? 'bg-emerald-50' : 'bg-slate-50'}`}
-                >
-                  <CheckCircle
-                    className={`h-12 w-12 mx-auto mb-2 ${delivery.status === 'delivered' ? 'text-emerald-500' : 'text-slate-400'}`}
-                  />
-                  <p
-                    className={`text-lg font-semibold ${delivery.status === 'delivered' ? 'text-emerald-700' : 'text-slate-600'}`}
-                  >
-                    {STATUS_LABELS[delivery.status]}
-                  </p>
-                  {delivery.completedTime && (
-                    <p className="text-sm text-slate-500 mt-1">{new Date(delivery.completedTime).toLocaleString()}</p>
-                  )}
-                  <button
-                    onClick={() => router.push('/dashboard')}
-                    className="mt-4 min-h-12 px-6 rounded-xl bg-emerald-900 text-white font-semibold hover:bg-emerald-800"
-                  >
-                    Back to your stops
-                  </button>
-                </div>
-              ) : delivery.status === 'pending' ? (
-                <button
-                  onClick={() => updateStatus('picked-up')}
-                  disabled={updating}
-                  className="w-full py-4 bg-blue-600 text-white text-lg font-semibold rounded-xl hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {updating ? <Loader2 className="h-5 w-5 animate-spin" /> : <Truck className="h-5 w-5" />}
-                  Mark as Picked Up
-                </button>
-              ) : (
-                <>
-                  <button
-                    onClick={() => updateStatus('delivered')}
-                    disabled={updating}
-                    className="w-full py-4 bg-emerald-600 text-white text-lg font-semibold rounded-xl hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-50 flex items-center justify-center gap-2"
-                  >
-                    {updating ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle className="h-5 w-5" />}
-                    Mark as Delivered
-                  </button>
-                  <button
-                    onClick={async () => {
-                      const notes = await promptAction('Describe the issue:', '', 'Report delivery issue')
-                      if (notes) updateStatus('failed', notes)
-                    }}
-                    disabled={updating}
-                    className="w-full min-h-14 py-4 bg-white border-2 border-red-200 text-red-600 text-lg font-semibold rounded-xl hover:bg-red-50 active:bg-red-100 disabled:opacity-50 flex items-center justify-center gap-2"
-                  >
-                    <AlertTriangle className="h-5 w-5" />
-                    Report Issue
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        )}
       </div>
     </>
   )
