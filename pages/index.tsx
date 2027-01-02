@@ -46,17 +46,17 @@ export default function HomePage({ price = null, plan = null }: HomeProps) {
           <section className="relative flex min-h-[min(800px,100svh)] items-end overflow-hidden bg-[#1b1512] text-white md:min-h-[min(900px,100svh)]">
             <Navbar overPicture />
             <picture>
-              <source media="(max-width: 767px)" srcSet="/site/load-phone.webp" />
+              <source media="(max-width: 767px)" srcSet="/site/van-phone.webp" />
               <img
-                src="/site/load.webp"
-                alt="A baker carries crates of bread to a white van early in the morning"
+                src="/site/van.webp"
+                alt="A white delivery van on a city street at sunrise"
                 fetchPriority="high"
                 className={`${coverClass} hero-push object-[50%_40%] md:object-[70%_60%]`}
               />
             </picture>
             <Clip
-              src="/site/load.mp4"
-              phoneSrc="/site/load-phone.mp4"
+              src="/site/van.mp4"
+              phoneSrc="/site/van-phone.mp4"
               className={`${coverClass} object-[50%_40%] md:object-[70%_60%]`}
             />
             <div className="hero-shade absolute inset-0" aria-hidden="true" />
@@ -81,14 +81,14 @@ export default function HomePage({ price = null, plan = null }: HomeProps) {
           <section className="grid md:grid-cols-[1.15fr_1fr]">
             <div className="relative h-[380px] md:h-auto md:min-h-[560px]">
               <img
-                src="/site/door.webp"
-                alt="A driver hands a crate of bread to a cafe worker at the back door"
-                width={1500}
-                height={847}
+                src="/site/boxes.webp"
+                alt="Two boxes on a cafe doorstep as the driver walks back to the van"
+                width={1280}
+                height={720}
                 loading="lazy"
                 className={`${coverClass} object-[50%_30%]`}
               />
-              <Clip src="/site/door.mp4" once className={`${coverClass} object-[50%_30%]`} />
+              <Clip src="/site/boxes.mp4" once className={`${coverClass} object-[50%_30%]`} />
             </div>
             <div className="self-center px-5 py-14 sm:px-10 md:py-24 lg:px-20">
               <h2 className={headingClass}>Know it got there</h2>

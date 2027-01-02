@@ -20,7 +20,7 @@ export function AuthLayout({
       <div
         className="relative hidden flex-col justify-between bg-deep bg-cover bg-[position:72%_60%] p-12 text-white lg:flex"
         style={{
-          backgroundImage: 'linear-gradient(#0a1f1b99, #0a1f1b40 35%, #0a1f1bd9), url(/site/load.webp)',
+          backgroundImage: 'linear-gradient(#0a1f1b99, #0a1f1b40 35%, #0a1f1bd9), url(/site/van.webp)',
         }}
       >
         <Link href="/">
