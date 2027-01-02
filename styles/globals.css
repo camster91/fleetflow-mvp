@@ -611,6 +611,7 @@ select {
   .hero-shade {
     background:
       linear-gradient(90deg, #0a1f1bd9, #0a1f1b66 42%, transparent 64%),
+      linear-gradient(#0a1f1ba6, transparent 24%),
       linear-gradient(transparent 60%, #0a1f1b80);
   }
 }

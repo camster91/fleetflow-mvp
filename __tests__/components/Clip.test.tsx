@@ -1,7 +1,7 @@
 import { act, fireEvent, render } from '@testing-library/react'
 import { Clip } from '../../components/marketing/Clip'
 
-const clip = <Clip src="/site/load.mp4" phoneSrc="/site/load-phone.mp4" className="cover" />
+const clip = <Clip src="/site/van.mp4" phoneSrc="/site/van-phone.mp4" className="cover" />
 const original = {
   fetch: global.fetch,
   matchMedia: window.matchMedia,
@@ -48,7 +48,7 @@ test('loads the clip once it is close to the screen and shows it once it plays',
   expect(fetchClip).not.toHaveBeenCalled()
 
   await act(async () => comeCloser())
-  expect(fetchClip.mock.calls[0][0]).toBe('/site/load.mp4')
+  expect(fetchClip.mock.calls[0][0]).toBe('/site/van.mp4')
   const video = container.querySelector('video')!
   expect(video).toHaveAttribute('src', 'blob:clip')
   expect(video).toHaveAttribute('loop')
@@ -61,7 +61,7 @@ test('loads the clip once it is close to the screen and shows it once it plays',
 })
 
 test('a clip that plays once does not go round', async () => {
-  const { container } = render(<Clip src="/site/door.mp4" once className="cover" />)
+  const { container } = render(<Clip src="/site/boxes.mp4" once className="cover" />)
   await act(async () => comeCloser())
   expect(container.querySelector('video')).not.toHaveAttribute('loop')
 })
@@ -70,7 +70,7 @@ test('phones get the smaller clip', async () => {
   screenIs('max-width: 767px')
   render(clip)
   await act(async () => comeCloser())
-  expect(fetchClip.mock.calls[0][0]).toBe('/site/load-phone.mp4')
+  expect(fetchClip.mock.calls[0][0]).toBe('/site/van-phone.mp4')
 })
 
 test('the still picture stays for people who asked for less motion', () => {
