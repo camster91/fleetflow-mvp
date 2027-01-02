@@ -56,10 +56,10 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
       )}
 
       {/* Header Content */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">{title}</h1>
-          {subtitle && <p className="mt-1 text-slate-500">{subtitle}</p>}
+          <h1 className="text-4xl sm:text-5xl leading-none tracking-[-0.035em] font-bold text-slate-900">{title}</h1>
+          {subtitle && <p className="mt-2 max-w-xl text-slate-500">{subtitle}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2 sm:gap-3">{actions}</div>}
       </div>

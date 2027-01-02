@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import Head from 'next/head'
-import { Bot, Check } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { AuthLayout } from '../../components/layouts/AuthLayout'
 import { Button } from '../../components/ui/Button'
 import { Select } from '../../components/ui/Input'
@@ -75,25 +75,26 @@ export default function AuthorizeAiApp() {
       <Head>
         <title>Connect an AI app | Stopline</title>
       </Head>
-      <div className="w-full max-w-md">
-        {!pending && !error && <p className="text-center text-slate-600">Loading…</p>}
+      <div>
+        {!pending && !error && (
+          <p role="status" className="text-lg text-slate-600">
+            Loading…
+          </p>
+        )}
 
         {error && (
-          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          <p role="alert" className="mb-5 rounded-2xl bg-red-50 px-4 py-3 font-medium text-late">
             {error}
-          </div>
+          </p>
         )}
 
         {pending && (
           <div className="space-y-6">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800">
-                <Bot className="h-6 w-6" aria-hidden="true" />
-              </div>
-              <h2 className="text-xl font-semibold text-slate-900">Let {pending.clientName} use your Stopline?</h2>
-            </div>
+            <h1 className="text-balance text-4xl font-bold leading-[1.05] tracking-[-0.04em]">
+              Let {pending.clientName} use your Stopline?
+            </h1>
 
-            <p className="text-sm text-slate-600">
+            <p className="text-slate-600">
               {pending.clientDomain ? (
                 <>
                   Published by <strong className="text-slate-900">{pending.clientDomain}</strong>.{' '}
@@ -102,22 +103,22 @@ export default function AuthorizeAiApp() {
               Access goes to <strong className="text-slate-900">{pending.redirectHost}</strong>.
             </p>
             {pending.redirectIsLoopback && (
-              <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              <div role="alert" className="rounded-2xl bg-amber-50 px-4 py-3 text-amber-950">
                 This sends access to an app on your computer. Only continue if you just started connecting from it.
               </div>
             )}
 
             <div>
-              <p className="text-sm text-slate-700">It will be able to do anything you can do in the app, such as:</p>
+              <p className="font-semibold">It will be able to do anything you can do in the app, such as:</p>
               <ul className="mt-3 space-y-2">
                 {CAN_DO.map((item) => (
-                  <li key={item} className="flex gap-2 text-sm text-slate-700">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                  <li key={item} className="flex gap-2.5 text-slate-700">
+                    <Check className="mt-0.5 h-5 w-5 shrink-0 text-deep" aria-hidden="true" />
                     {item}
                   </li>
                 ))}
               </ul>
-              <p className="mt-3 text-sm text-slate-600">
+              <p className="mt-3 text-slate-600">
                 It asks you before deleting anything. It can’t change your password or two-step sign-in.
               </p>
             </div>
@@ -132,13 +133,13 @@ export default function AuthorizeAiApp() {
               />
             )}
 
-            <p className="text-xs text-slate-500">
+            <p className="text-sm text-slate-500">
               Your business records are sent to the AI company under your own account with them. You can disconnect any
-              time in Settings, under Connect AI.
+              time in Settings, under Claude and ChatGPT.
             </p>
 
             <div className="flex flex-col gap-3">
-              <Button onClick={() => decide(true)} loading={approving} fullWidth>
+              <Button size="lg" onClick={() => decide(true)} loading={approving} fullWidth>
                 Connect
               </Button>
               <Button variant="ghost" onClick={() => decide(false)} disabled={approving} fullWidth>

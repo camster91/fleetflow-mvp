@@ -67,7 +67,9 @@ describe('/api/dashboard/context', () => {
     )
     expect(prisma.maintenanceTask.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { ownerId: 'o1', teamId: 't1', vehicle: { assignedDriverId: 'driver-1' } },
+        where: {
+          AND: [{ ownerId: 'o1', teamId: 't1', vehicle: { assignedDriverId: 'driver-1' } }, { completed: false }],
+        },
         take: 10,
       })
     )

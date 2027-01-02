@@ -46,10 +46,18 @@ jest.mock('@/components/VehicleDetailModal', () => ({
 }))
 jest.mock('@/components/DeliveryFormModal', () => ({
   __esModule: true,
-  default: ({ isOpen, delivery }: { isOpen: boolean; delivery?: { id: string; status: string } }) =>
+  default: ({
+    isOpen,
+    delivery,
+    prefill,
+  }: {
+    isOpen: boolean
+    delivery?: { id: string; status: string }
+    prefill?: { status?: string }
+  }) =>
     isOpen ? (
       <div data-testid="delivery-edit">
-        {delivery?.id}:{delivery?.status}
+        {delivery?.id}:{prefill?.status ?? 'as saved'}
       </div>
     ) : null,
 }))
@@ -115,7 +123,7 @@ beforeEach(() => {
     page: 1,
     limit: 25,
     hasMore: false,
-    summary: { total: 90, byStatus: { pending: 40, 'in-transit': 30, delivered: 15, cancelled: 5 } },
+    summary: { total: 90, byStatus: { pending: 40, 'on-road': 30, 'in-transit': 30, delivered: 15, cancelled: 5 } },
   })
   ;(api.getClientPage as jest.Mock).mockResolvedValue({
     data: [],
@@ -140,14 +148,12 @@ beforeEach(() => {
 })
 
 describe('vehicles list', () => {
-  it('requests one page with the whole-fleet summary and shows fleet-wide stats', async () => {
+  it('requests one page with the whole-fleet summary', async () => {
     renderPage(VehiclesPage)
     const nav = await screen.findByRole('navigation', { name: 'Vehicles pagination' })
     expect(api.getVehiclePage).toHaveBeenCalledWith({ summary: 1, page: 1, limit: 25 }, expect.any(AbortSignal))
     expect(within(nav).getByText('Showing 1–25 of 312 vehicles')).toBeInTheDocument()
     expect(within(nav).getByText('Page 1 of 13')).toBeInTheDocument()
-    expect(screen.getAllByText('312').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('45,210').length).toBeGreaterThan(0)
   })
 
   it('restores search, filter, sort and page from the URL', async () => {
@@ -159,7 +165,8 @@ describe('vehicles list', () => {
       expect.any(AbortSignal)
     )
     expect(screen.getByRole('searchbox', { name: 'Search vehicles' })).toHaveValue('van')
-    expect(screen.getByRole('combobox', { name: 'Filter by status' })).toHaveValue('delayed')
+    expect(screen.getByRole('button', { name: 'Delayed' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
     expect(screen.getByRole('combobox', { name: 'Sort by' })).toHaveValue('mileage|desc')
   })
 
@@ -169,7 +176,7 @@ describe('vehicles list', () => {
     expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/vehicles', query: { page: '2' } }, undefined, {
       shallow: true,
     })
-    fireEvent.change(screen.getByRole('combobox', { name: 'Filter by status' }), { target: { value: 'inactive' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Not in use' }))
     expect(mockRouter.push).toHaveBeenLastCalledWith(
       { pathname: '/vehicles', query: { status: 'inactive' } },
       undefined,
@@ -181,7 +188,8 @@ describe('vehicles list', () => {
     mockRouter.query = { q: 'van', page: '2' }
     ;(api.getAllMatching as jest.Mock).mockResolvedValue([])
     renderPage(VehiclesPage)
-    fireEvent.click(await screen.findByRole('button', { name: /Export CSV/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Download as a spreadsheet' }))
     await waitFor(() => expect(api.getAllMatching).toHaveBeenCalledWith('/api/vehicles', { q: 'van' }))
   })
 })
@@ -191,8 +199,8 @@ describe('deliveries list', () => {
     mockRouter.pathname = '/deliveries'
     renderPage(DeliveriesPage)
     expect((await screen.findAllByText('North Shop')).length).toBeGreaterThan(0)
-    expect(screen.getByRole('button', { name: /Pending \(40\)/ })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByRole('button', { name: 'All Deliveries' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /Planned\s*40/ })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('does not treat an edit link prefill as a list filter and drops it with the link', async () => {
@@ -209,12 +217,25 @@ describe('deliveries list', () => {
   })
 })
 
+describe('editing an open delivery', () => {
+  it('never takes the status from the list filter', async () => {
+    mockRouter.pathname = '/deliveries'
+    mockRouter.query = { status: 'delivered' }
+    renderPage(DeliveriesPage)
+    fireEvent.click((await screen.findAllByText('North Shop'))[0])
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    expect(screen.getByTestId('delivery-edit')).toHaveTextContent('d1:as saved')
+  })
+})
+
 describe('clients and maintenance lists', () => {
   it('clients: an empty filtered search offers no create shortcut', async () => {
     mockRouter.pathname = '/clients'
     mockRouter.query = { q: 'zzz' }
     renderPage(ClientsPage)
-    expect(await screen.findByText('No clients found')).toBeInTheDocument()
+    expect(await screen.findByText('Nothing matches')).toBeInTheDocument()
+    // One button in the header, none in the empty space.
+    expect(screen.getAllByRole('button', { name: 'New client' })).toHaveLength(1)
   })
 
   it('maintenance: list filters are server-side and relative to the viewer day', async () => {
@@ -227,11 +248,16 @@ describe('clients and maintenance lists', () => {
         expect.any(AbortSignal)
       )
     )
+    // The month is only fetched once someone asks for the calendar.
+    expect(api.getMaintenanceTasksDue).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Overdue' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show a calendar' }))
+    await waitFor(() => expect(api.getMaintenanceTasksDue).toHaveBeenCalled())
     expect(api.getMaintenanceTasksDue).toHaveBeenCalledWith(
       expect.stringMatching(/-01$/),
       expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)
     )
-    expect(screen.getByRole('button', { name: 'Overdue' })).toHaveAttribute('aria-pressed', 'true')
   })
 })
 

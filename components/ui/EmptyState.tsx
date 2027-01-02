@@ -53,18 +53,14 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   const content = defaultContent[type]
 
   return (
-    <div className={`flex flex-col items-center justify-center px-4 py-14 text-center ${className}`} role="status">
-      <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+    <div className={`py-10 ${className}`} role="status">
+      <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-tint text-deep">
         {icon || content.icon}
       </div>
-      <h3 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-        {title || content.title}
-      </h3>
-      <p className="mt-2 max-w-sm text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-        {description || content.description}
-      </p>
+      <h3 className="text-2xl font-bold tracking-tight text-slate-900">{title || content.title}</h3>
+      <p className="mt-2 max-w-md text-lg leading-relaxed text-slate-500">{description || content.description}</p>
       {(actionLabel && onAction) || (secondaryLabel && onSecondary) ? (
-        <div className="mt-6 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
+        <div className="mt-6 flex flex-col items-stretch gap-2 sm:flex-row sm:items-start">
           {actionLabel && onAction && (
             <Button variant="primary" className="min-h-11" onClick={onAction}>
               {actionLabel}

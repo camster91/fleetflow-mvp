@@ -1,6 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AlertTriangle, Info } from 'lucide-react'
 import { Button } from './Button'
 
 export type ConfirmDialogVariant = 'danger' | 'warning' | 'info'
@@ -41,25 +40,10 @@ export function getConfirmDialogBridge(): ConfirmDialogContextValue | null {
   return bridge
 }
 
-const variantStyles: Record<
-  ConfirmDialogVariant,
-  { iconWrap: string; icon: typeof AlertTriangle; confirmVariant: 'danger' | 'primary' | 'secondary' }
-> = {
-  danger: {
-    iconWrap: 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300',
-    icon: AlertTriangle,
-    confirmVariant: 'danger',
-  },
-  warning: {
-    iconWrap: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
-    icon: AlertTriangle,
-    confirmVariant: 'secondary',
-  },
-  info: {
-    iconWrap: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300',
-    icon: Info,
-    confirmVariant: 'primary',
-  },
+const confirmVariants: Record<ConfirmDialogVariant, 'danger' | 'primary' | 'secondary'> = {
+  danger: 'danger',
+  warning: 'secondary',
+  info: 'primary',
 }
 
 export function ConfirmDialogProvider({ children }: { children: React.ReactNode }) {
@@ -222,10 +206,6 @@ export function ConfirmDialogProvider({ children }: { children: React.ReactNode 
     }
   }, [request, mode, dismiss])
 
-  const variant = request?.variant ?? 'danger'
-  const style = variantStyles[variant]
-  const Icon = style.icon
-
   const dialog =
     request &&
     typeof document !== 'undefined' &&
@@ -234,7 +214,7 @@ export function ConfirmDialogProvider({ children }: { children: React.ReactNode 
         <button
           type="button"
           aria-label="Dismiss dialog"
-          className="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px] animate-fade-in"
+          className="absolute inset-0 bg-deep/60 animate-fade-in"
           onClick={dismiss}
         />
         <div
@@ -244,48 +224,41 @@ export function ConfirmDialogProvider({ children }: { children: React.ReactNode 
           aria-labelledby={titleId}
           aria-describedby={descId}
           aria-busy={pending}
-          className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-900 animate-fade-in"
+          className="relative w-full max-w-md rounded-3xl bg-white p-6 shadow-xl animate-fade-in"
         >
-          <div className="flex gap-4">
-            <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${style.iconWrap}`}>
-              <Icon className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h2 id={titleId} className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-                {request.title}
-              </h2>
-              <p id={descId} className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                {request.message}
-              </p>
-              {mode === 'prompt' && (
-                <input
-                  ref={inputRef}
-                  type="text"
-                  value={promptValue}
-                  onChange={(e) => setPromptValue(e.target.value)}
-                  placeholder={request.promptPlaceholder}
-                  className="mt-4 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-hidden focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      void handleConfirm()
-                    }
-                  }}
-                />
-              )}
-            </div>
-          </div>
+          <h2 id={titleId} className="text-balance text-2xl font-bold leading-tight tracking-[-0.025em]">
+            {request.title}
+          </h2>
+          <p id={descId} className="mt-2 text-lg leading-snug text-slate-600">
+            {request.message}
+          </p>
+          {mode === 'prompt' && (
+            <input
+              ref={inputRef}
+              type="text"
+              value={promptValue}
+              onChange={(e) => setPromptValue(e.target.value)}
+              placeholder={request.promptPlaceholder}
+              className="mt-4 min-h-[52px] w-full rounded-2xl border-[1.5px] border-slate-500 bg-white px-4 text-lg focus:border-deep focus:outline-hidden focus:ring-2 focus:ring-deep/25"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  void handleConfirm()
+                }
+              }}
+            />
+          )}
           <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button ref={cancelRef} variant="outline" className="min-h-11" disabled={pending} onClick={dismiss}>
               {request.cancelLabel ?? 'Cancel'}
             </Button>
             <Button
-              variant={style.confirmVariant}
+              variant={confirmVariants[request.variant ?? 'danger']}
               className="min-h-11"
               loading={pending}
               onClick={() => void handleConfirm()}
             >
-              {pending ? 'Processing…' : (request.confirmLabel ?? (mode === 'prompt' ? 'Continue' : 'Confirm'))}
+              {pending ? 'One moment…' : (request.confirmLabel ?? (mode === 'prompt' ? 'Continue' : 'Confirm'))}
             </Button>
           </div>
         </div>

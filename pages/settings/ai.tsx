@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import Head from 'next/head'
-import { Bot, Check, Copy, Unplug } from 'lucide-react'
+import { Check, Copy, Unplug } from 'lucide-react'
 import { DashboardLayout } from '../../components/layouts/DashboardLayout'
 import { PageHeader } from '../../components/PageHeader'
 import { Button } from '../../components/ui/Button'
@@ -86,12 +86,10 @@ export default function ConnectAiPage() {
       />
 
       <div className="max-w-2xl space-y-6">
-        <section className="rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="text-base font-semibold text-slate-900">Your Stopline address for AI apps</h2>
+        <section className="rounded-[22px] bg-tint p-5 sm:p-7">
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900">Your Stopline address for AI apps</h2>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-            <code className="flex-1 break-all rounded-lg bg-slate-100 px-3 py-2.5 text-sm text-slate-800">
-              {address}
-            </code>
+            <code className="flex-1 break-all rounded-xl bg-white px-3 py-2.5 text-slate-800">{address}</code>
             <Button
               variant="outline"
               onClick={copy}
@@ -102,28 +100,27 @@ export default function ConnectAiPage() {
           </div>
           <ol className="mt-5 space-y-3">
             {STEPS.map((step) => (
-              <li key={step.app} className="text-sm text-slate-700">
+              <li key={step.app} className="text-slate-700">
                 <span className="font-medium text-slate-900">{step.app}:</span> {step.text}
               </li>
             ))}
           </ol>
-          <p className="mt-4 text-sm text-slate-600">
+          <p className="mt-4 text-slate-600">
             You’ll sign in to Stopline and pick a workspace. The AI can do what you can do, and asks before deleting
             anything.
           </p>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="text-base font-semibold text-slate-900">Connected apps</h2>
+        <section className="rounded-[22px] bg-tint p-5 sm:p-7">
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900">Connected apps</h2>
           {error && (
-            <p role="alert" className="mt-3 text-sm text-red-700">
+            <p role="alert" className="mt-3 text-red-700">
               {error}
             </p>
           )}
-          {connections === null && <p className="mt-3 text-sm text-slate-600">Loading…</p>}
+          {connections === null && <p className="mt-3 text-slate-600">Loading…</p>}
           {connections?.length === 0 && !error && (
-            <div className="mt-3 flex items-center gap-3 text-sm text-slate-600">
-              <Bot className="h-5 w-5 text-slate-400" aria-hidden="true" />
+            <div className="mt-3 flex items-center gap-3 text-slate-600">
               No AI apps yet. Paste the address above into one to get started.
             </div>
           )}
@@ -132,7 +129,7 @@ export default function ConnectAiPage() {
               {connections.map((connection) => (
                 <li key={connection.id} className="flex items-center justify-between gap-3 py-3">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-slate-900">{connection.name}</p>
+                    <p className="truncate font-medium text-slate-900">{connection.name}</p>
                     <p className="text-xs text-slate-500">
                       Connected {new Date(connection.connectedAt).toLocaleDateString()}
                     </p>

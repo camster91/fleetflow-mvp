@@ -1,6 +1,9 @@
 import React from 'react'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render as renderBare, screen, waitFor, fireEvent } from '@testing-library/react'
 import Dashboard from '../../pages/dashboard'
+import { ConfirmDialogProvider } from '../../components/ui/ConfirmDialog'
+
+const render = (page: React.ReactElement) => renderBare(page, { wrapper: ConfirmDialogProvider })
 
 let mockRole = 'OWNER'
 jest.mock('../../lib/session', () => ({
@@ -114,12 +117,12 @@ describe('role dashboards', () => {
   })
 
   test.each([
-    ['OWNER', 'Your fleet today'],
-    ['DISPATCHER', 'Dispatch today'],
+    ['OWNER', 'All good. One stop to go.'],
+    ['DISPATCHER', 'All good. One stop to go.'],
     ['TECHNICIAN', 'Maintenance today'],
-    ['DRIVER', 'Your day'],
-    ['VIEWER', 'Fleet overview'],
-  ])('routes %s to the permitted command centre', async (nextRole, heading) => {
+    ['DRIVER', 'North Shop'],
+    ['VIEWER', 'All good. One stop to go.'],
+  ])('routes %s to the day they may see', async (nextRole, heading) => {
     mockRole = nextRole
     render(<Dashboard />)
     expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
@@ -129,7 +132,7 @@ describe('role dashboards', () => {
     const api = require('../../services/apiService')
     ;(global.fetch as jest.Mock).mockImplementation(() => new Promise(() => {}))
     render(<Dashboard />)
-    expect(screen.getByRole('status')).toHaveTextContent('Loading your dashboard')
+    expect(screen.getByRole('status')).toHaveTextContent('Loading your day')
     expect(api.getVehicles).not.toHaveBeenCalled()
     expect(api.getDeliveries).not.toHaveBeenCalled()
     expect(api.getMaintenanceTasks).not.toHaveBeenCalled()
@@ -141,35 +144,52 @@ describe('role dashboards', () => {
   ])('fails closed for denied or malformed canonical context', async (response) => {
     ;(global.fetch as jest.Mock).mockResolvedValue(response)
     render(<Dashboard />)
-    expect(await screen.findByRole('alert')).toHaveTextContent(/unable to open this workspace dashboard/i)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/your day can’t be opened/i)
     expect(screen.queryByText('Add vehicle')).not.toBeInTheDocument()
   })
 
-  test('puts exceptions ahead of fleet totals', async () => {
+  test('puts late maintenance and stops without a driver ahead of the rest of the day', async () => {
     mockRole = 'OWNER'
+    const body = dto('OWNER')
+    const [stop] = body.sources.deliveries.items
+    body.sources.deliveries.items = [
+      { ...stop, id: 'd2', customer: 'Going Fine', status: 'in-transit' },
+      { ...stop, id: 'd3', customer: 'No Driver Yet', driver: '' },
+    ]
+    ;(global.fetch as jest.Mock).mockResolvedValue({ ok: true, json: async () => body })
     render(<Dashboard />)
-    await screen.findByText('Brakes is overdue')
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('One stop needs a driver.')
+    const needsYou = screen.getByRole('region', { name: 'Needs you' })
+    expect(needsYou).toHaveTextContent('No Driver Yet')
+    expect(needsYou).toHaveTextContent('Brakes')
+    expect(needsYou).not.toHaveTextContent('Going Fine')
     const text = document.body.textContent || ''
-    expect(text.indexOf('Needs attention')).toBeLessThan(text.indexOf('Fleet totals'))
+    expect(text.indexOf('Needs you')).toBeLessThan(text.indexOf('On the way'))
   })
 
-  test('driver exposes no fleet-management actions and uses large controls', async () => {
+  test('a viewer can read the day but is offered nothing to change', async () => {
+    mockRole = 'VIEWER'
+    render(<Dashboard />)
+    await screen.findByRole('heading', { level: 1 })
+    expect(screen.queryByRole('button', { name: 'New delivery' })).not.toBeInTheDocument()
+  })
+
+  test('driver exposes no fleet-management actions, only the next stop', async () => {
     mockRole = 'DRIVER'
     render(<Dashboard />)
-    await screen.findByRole('heading', { name: 'Your day' })
-    expect(screen.queryByText('Add vehicle')).not.toBeInTheDocument()
-    expect(screen.queryByText('Assign delivery')).not.toBeInTheDocument()
-    expect(screen.queryByText('Waiting for a driver')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Next stop.*North Shop/ })).toHaveAttribute('href', '/driver/delivery/d1')
+    await screen.findByRole('heading', { name: 'North Shop' })
+    expect(screen.queryByText('New delivery')).not.toBeInTheDocument()
+    expect(screen.queryByText('Pick a driver')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open this stop' })).toHaveAttribute('href', '/driver/delivery/d1')
   })
 
   test('shows partial failure with retry without discarding successful data', async () => {
     mockRole = 'DISPATCHER'
     ;(global.fetch as jest.Mock).mockResolvedValue({ ok: true, json: async () => dto('DISPATCHER', false) })
     render(<Dashboard />)
-    expect(await screen.findByText(/Some dashboard data could not be loaded/)).toBeInTheDocument()
+    expect(await screen.findByText(/Some of this page could not be loaded/)).toBeInTheDocument()
     expect(document.body).toHaveTextContent('Unit 7')
-    expect(screen.getByRole('button', { name: 'Retry loading dashboard' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 
   test('a source the role may not view is not reported as a partial outage', async () => {
@@ -184,10 +204,9 @@ describe('role dashboards', () => {
     } as never
     ;(global.fetch as jest.Mock).mockResolvedValue({ ok: true, json: async () => body })
     render(<Dashboard />)
-    expect(await screen.findByRole('heading', { name: 'Dispatch today' })).toBeInTheDocument()
-    expect(screen.queryByText(/Some dashboard data could not be loaded/)).not.toBeInTheDocument()
-    expect(screen.queryByText('Maintenance', { selector: 'dt' })).not.toBeInTheDocument()
-    expect(screen.getByText('Vehicles', { selector: 'dt' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'All good. One stop to go.' })).toBeInTheDocument()
+    expect(screen.queryByText(/Some of this page could not be loaded/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Brakes')).not.toBeInTheDocument()
   })
 
   test('recovers after retrying a partial response', async () => {
@@ -197,10 +216,8 @@ describe('role dashboards', () => {
       .mockResolvedValueOnce({ ok: true, json: async () => partial })
       .mockResolvedValueOnce({ ok: true, json: async () => healthy })
     render(<Dashboard />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry loading dashboard' }))
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Retry loading dashboard' })).not.toBeInTheDocument()
-    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument())
   })
 
   test('ignores an older dashboard request that completes after a newer retry', async () => {
@@ -216,7 +233,7 @@ describe('role dashboards', () => {
       .mockReturnValueOnce(old)
       .mockReturnValueOnce(newer)
     render(<Dashboard />)
-    const retry = await screen.findByRole('button', { name: 'Retry loading dashboard' })
+    const retry = await screen.findByRole('button', { name: 'Try again' })
     fireEvent.click(retry)
     fireEvent.click(retry)
     const withTask = (type: string) => {
@@ -227,10 +244,10 @@ describe('role dashboards', () => {
       return body
     }
     resolveNew({ ok: true, json: async () => withTask('Newest') })
-    await screen.findByText('Newest is overdue')
+    await screen.findByText('Newest')
     resolveOld({ ok: true, json: async () => withTask('Stale') })
     await Promise.resolve()
-    expect(screen.queryByText('Stale is overdue')).not.toBeInTheDocument()
+    expect(screen.queryByText('Stale')).not.toBeInTheDocument()
   })
 
   test.each(['OWNER', 'DISPATCHER', 'TECHNICIAN', 'DRIVER', 'VIEWER'])(
@@ -243,24 +260,33 @@ describe('role dashboards', () => {
       }
       ;(global.fetch as jest.Mock).mockResolvedValue({ ok: true, json: async () => empty })
       render(<Dashboard />)
-      expect(await screen.findByText('Nothing needs you right now.')).toBeInTheDocument()
+      expect(
+        await screen.findByText(nextRole === 'DRIVER' ? 'No stops yet' : 'Nothing needs you right now.')
+      ).toBeInTheDocument()
     }
   )
 
-  test("shows today's numbers, each linking to the list behind it", async () => {
+  test('shows how far along each driver is, and links to what was delivered today', async () => {
     mockRole = 'DISPATCHER'
     const body = {
       ...dto('DISPATCHER'),
-      today: { unassigned: 4, onTheRoad: 2, problems: 1, deliveredToday: 9, openStops: 7, maintenanceOverdue: null },
+      today: {
+        unassigned: 0,
+        onTheRoad: 0,
+        problems: 0,
+        deliveredToday: 9,
+        openStops: 1,
+        maintenanceOverdue: null,
+        drivers: [{ name: 'Pat', done: 9, total: 10 }],
+      },
     }
     ;(global.fetch as jest.Mock).mockResolvedValue({ ok: true, json: async () => body })
     render(<Dashboard />)
-    const waiting = await screen.findByRole('link', { name: /Waiting for a driver\s*4/ })
-    expect(waiting).toHaveAttribute('href', '/deliveries?status=pending')
-    expect(screen.getByRole('link', { name: /On the road\s*2/ })).toHaveAttribute('href', '/deliveries?status=on-road')
-    expect(screen.getByRole('link', { name: /Problems\s*1/ })).toHaveAttribute('href', '/deliveries?status=problem')
-    // A count that could not be loaded says so instead of showing 0.
-    expect(screen.getByRole('link', { name: /Maintenance overdue.*Not available/ })).toBeInTheDocument()
+    expect(await screen.findByText('9 of 10')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '9 delivered today' })).toHaveAttribute(
+      'href',
+      '/deliveries?status=delivered'
+    )
   })
 
   test('a driver with no stops left is told they are done', async () => {
@@ -268,9 +294,11 @@ describe('role dashboards', () => {
     const body = dto('DRIVER')
     body.sources.deliveries.items = []
     body.sources.deliveries.total = 0
-    ;(global.fetch as jest.Mock).mockResolvedValue({ ok: true, json: async () => body })
+    const today = { unassigned: 0, onTheRoad: 0, problems: 0, deliveredToday: 4, openStops: 0, maintenanceOverdue: 0 }
+    ;(global.fetch as jest.Mock).mockResolvedValue({ ok: true, json: async () => ({ ...body, today }) })
     render(<Dashboard />)
-    expect(await screen.findByText("You're all done.")).toBeInTheDocument()
+    expect(await screen.findByText('All done. Nice work.')).toBeInTheDocument()
+    expect(screen.getByText('4 delivered today')).toBeInTheDocument()
   })
 
   test('never renders legacy demo identities or metrics', async () => {

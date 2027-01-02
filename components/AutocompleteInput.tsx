@@ -1,5 +1,6 @@
 import { useId, useState, useRef, useEffect } from 'react'
-import { Search, Clock, X, ChevronDown } from 'lucide-react'
+import { X, ChevronDown } from 'lucide-react'
+import { fieldClass, labelClass } from './ui/fields'
 
 interface AutocompleteInputProps {
   value: string
@@ -47,7 +48,7 @@ export default function AutocompleteInput({
   onChange,
   recentItems,
   suggestions = [],
-  placeholder = 'Type to search...',
+  placeholder,
   label,
   ariaLabel,
   icon,
@@ -91,7 +92,8 @@ export default function AutocompleteInput({
     .filter(
       (item) =>
         item.toLowerCase().includes(inputValue.toLowerCase()) &&
-        item.toLowerCase() !== inputValue.toLowerCase() &&
+        // With onSelect, picking a name that is already typed still fills in the rest.
+        (onSelect || item.toLowerCase() !== inputValue.toLowerCase()) &&
         !recentItems.includes(item)
     )
     .slice(0, 5)
@@ -107,9 +109,13 @@ export default function AutocompleteInput({
   }
 
   const handleSelect = (selectedValue: string) => {
-    setInputValue(selectedValue)
-    onChange(selectedValue)
-    onSelect?.(selectedValue)
+    if (onSelect && suggestions.includes(selectedValue)) {
+      // The form decides what the box says, which may be shorter than the line that was picked.
+      onSelect(selectedValue)
+    } else {
+      setInputValue(selectedValue)
+      onChange(selectedValue)
+    }
     setIsOpen(false)
     inputRef.current?.blur()
   }
@@ -154,7 +160,7 @@ export default function AutocompleteInput({
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       {label && (
-        <label htmlFor={inputId} className="block text-sm font-medium text-gray-700 mb-1">
+        <label htmlFor={inputId} className={labelClass}>
           {label}
         </label>
       )}
@@ -168,7 +174,7 @@ export default function AutocompleteInput({
           type="text"
           value={inputValue}
           onChange={handleInputChange}
-          onFocus={() => setIsOpen(true)}
+          onClick={() => setIsOpen(true)}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           disabled={disabled}
@@ -177,9 +183,7 @@ export default function AutocompleteInput({
           aria-expanded={isOpen}
           aria-controls={`${inputId}-listbox`}
           aria-autocomplete="list"
-          className={`w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition ${
-            icon ? 'pl-10' : ''
-          } ${disabled ? 'bg-gray-100 cursor-not-allowed' : ''}`}
+          className={`${fieldClass} pr-16 ${icon ? 'pl-10' : ''} ${disabled ? 'bg-gray-100 cursor-not-allowed' : ''}`}
         />
 
         {inputValue && (
@@ -187,7 +191,7 @@ export default function AutocompleteInput({
             type="button"
             onClick={handleClear}
             className="absolute right-8 top-1/2 transform -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600"
-            aria-label={`Clear ${label || placeholder}`}
+            aria-label={`Clear ${ariaLabel || label || 'this box'}`}
           >
             <X className="h-4 w-4" />
           </button>
@@ -201,29 +205,25 @@ export default function AutocompleteInput({
       </div>
 
       {/* Dropdown */}
-      {isOpen && (hasResults || !inputValue) && (
+      {isOpen && (hasResults || (!!inputValue && !allowNew)) && (
         <div
           id={`${inputId}-listbox`}
           role="listbox"
-          className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-64 overflow-auto"
+          className="absolute z-50 w-full mt-1 bg-white rounded-2xl shadow-[0_12px_40px_#0c2f2938] max-h-64 overflow-auto"
         >
           {/* Recent Items Section */}
           {filteredRecent.length > 0 && (
             <div>
-              <div className="px-3 py-2 text-xs font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-1">
-                <Clock className="h-3 w-3" />
-                Recent
-              </div>
+              <div className="px-4 pb-1 pt-3 text-base text-slate-500">Recent</div>
               {filteredRecent.map((item, index) => (
                 <button
                   type="button"
                   key={`recent-${item}`}
                   onClick={() => handleSelect(item)}
-                  className={`w-full px-3 py-2 text-left text-sm hover:bg-gray-50 transition flex items-center gap-2 ${
+                  className={`flex min-h-11 w-full items-center px-4 py-2 text-left text-lg hover:bg-tint ${
                     highlightedIndex === index ? 'bg-primary-50 text-primary-700' : 'text-gray-700'
                   }`}
                 >
-                  <Clock className="h-3 w-3 text-gray-400" />
                   <span>{highlightMatches(item, inputValue)}</span>
                 </button>
               ))}
@@ -234,22 +234,18 @@ export default function AutocompleteInput({
           {filteredSuggestions.length > 0 && (
             <div>
               {filteredRecent.length > 0 && <div className="border-t border-gray-100" />}
-              <div className="px-3 py-2 text-xs font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-1">
-                <Search className="h-3 w-3" />
-                Suggestions
-              </div>
+              <div className="px-4 pb-1 pt-3 text-base text-slate-500">Saved</div>
               {filteredSuggestions.map((item, index) => (
                 <button
                   type="button"
                   key={`sugg-${item}`}
                   onClick={() => handleSelect(item)}
-                  className={`w-full px-3 py-2 text-left text-sm hover:bg-gray-50 transition flex items-center gap-2 ${
+                  className={`flex min-h-11 w-full items-center px-4 py-2 text-left text-lg hover:bg-tint ${
                     highlightedIndex === filteredRecent.length + index
                       ? 'bg-primary-50 text-primary-700'
                       : 'text-gray-700'
                   }`}
                 >
-                  <Search className="h-3 w-3 text-gray-400" />
                   <span>{highlightMatches(item, inputValue)}</span>
                 </button>
               ))}
@@ -262,7 +258,7 @@ export default function AutocompleteInput({
           )}
 
           {/* Add New Option */}
-          {inputValue && allowNew && !recentItems.includes(inputValue) && (
+          {inputValue && allowNew && !recentItems.includes(inputValue) && !filteredSuggestions.includes(inputValue) && (
             <div>
               {(filteredRecent.length > 0 || filteredSuggestions.length > 0) && (
                 <div className="border-t border-gray-100" />
@@ -270,9 +266,9 @@ export default function AutocompleteInput({
               <button
                 type="button"
                 onClick={() => handleSelect(inputValue)}
-                className="w-full px-3 py-2 text-left text-sm text-primary-600 hover:bg-primary-50 transition"
+                className="min-h-11 w-full px-4 py-2 text-left text-lg font-semibold text-deep hover:bg-tint"
               >
-                + Use "{inputValue}"
+                Use “{inputValue}”
               </button>
             </div>
           )}

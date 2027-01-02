@@ -106,10 +106,10 @@ export default function BestRouteModal({ onClose }: { onClose: () => void }) {
   return (
     <FormModal isOpen onClose={onClose} title="Best route">
       {drivers?.length === 0 ? (
-        <p className="text-sm text-slate-600">Add a driver on the Team page first, then give them today’s stops.</p>
+        <p className="text-slate-600">Add a driver on the Team page first, then give them today’s stops.</p>
       ) : (
         <form onSubmit={plan} className="space-y-4" noValidate>
-          <p className="text-sm text-slate-600">
+          <p className="text-slate-600">
             Puts today’s stops in the fastest driving order. It goes by driving time, not by due times.
           </p>
           <Select
@@ -129,44 +129,43 @@ export default function BestRouteModal({ onClose }: { onClose: () => void }) {
             autoComplete="street-address"
             value={startAddress}
             onChange={(e) => setStartAddress(e.target.value)}
-            placeholder="Street, city and postal code"
-            helperText="The route also ends here. We remember it for next time."
+            helperText="Street, city and postal code. The route ends here too, and we remember it for next time."
             error={fieldError('startAddress')}
           />
 
           {error && !error.field && (
-            <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+            <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 font-medium text-late">
               {error.message}
             </p>
           )}
           {route?.drivingMinutes !== undefined && (
-            <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+            <p role="status" className="rounded-2xl bg-tint px-4 py-3 font-medium">
               Done. About {drivingTime(route.drivingMinutes)} of driving, and {driverName || 'your driver'} sees this
               order now.
             </p>
           )}
           {route?.checkAddresses && route.checkAddresses.length > 0 && (
-            <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <p className="rounded-2xl bg-amber-100 px-4 py-3 text-amber-950">
               Google wasn’t sure about the address for {route.checkAddresses.join(', ')}. Check that it has a city and
               postal code.
             </p>
           )}
 
           {route && route.stops.length > 0 && (
-            <ol className="max-h-72 divide-y overflow-y-auto rounded-xl border border-slate-200">
+            <ol className="max-h-72 overflow-y-auto">
               {route.stops.map((stop, index) => (
-                <li key={stop.id} className="flex items-center gap-3 px-4 py-2.5">
-                  <span className="w-6 shrink-0 text-sm tabular-nums text-slate-500">{index + 1}</span>
+                <li key={stop.id} className="flex items-center gap-3 py-2">
+                  <span className="w-7 shrink-0 text-xl font-semibold tabular-nums">{index + 1}</span>
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium text-slate-900">{stop.customer}</span>
-                    <span className="block truncate text-sm text-slate-600">{stop.address}</span>
+                    <span className="block truncate font-semibold">{stop.customer}</span>
+                    <span className="block truncate text-slate-600">{stop.address}</span>
                   </span>
                 </li>
               ))}
             </ol>
           )}
           {route && route.stops.length === 0 && (
-            <p className="text-sm text-slate-600">No stops for today. Give this driver a delivery first.</p>
+            <p className="text-slate-600">No stops for today. Give this driver a delivery first.</p>
           )}
 
           <div className="flex flex-col gap-2 sm:flex-row">

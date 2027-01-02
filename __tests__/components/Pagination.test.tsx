@@ -51,12 +51,9 @@ describe('Pagination', () => {
     expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled()
   })
 
-  it('shows "No vehicles" for an empty list with every control disabled', () => {
-    renderPagination({ page: 1, total: 0 })
-    expect(screen.getByText('No vehicles')).toBeInTheDocument()
-    expect(screen.getByText('Page 1 of 1')).toBeInTheDocument()
-    for (const name of ['First page', 'Previous page', 'Next page', 'Last page'])
-      expect(screen.getByRole('button', { name })).toBeDisabled()
+  it.each([0, 25])('shows nothing when all %s records fit on the smallest page', (total) => {
+    renderPagination({ page: 1, total })
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
   })
 
   it('disables everything while a page is loading', () => {

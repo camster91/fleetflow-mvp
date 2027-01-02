@@ -87,7 +87,7 @@ export interface Delivery {
   dropoffLocation?: LocationCoordinates
   parkingInstructions?: string
   dropoffInstructions?: string
-  contactPerson?: ContactPerson
+  contactPerson?: ContactPerson | null
   photos?: DeliveryPhoto[]
   accessCodes?: string[]
   securityNotes?: string

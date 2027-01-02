@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
+import { useEffect, useState } from 'react'
+import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { useSession } from '@/lib/session'
 import { AuthLayout } from '../../components/layouts/AuthLayout'
 import { Button } from '../../components/ui/Button'
-import { Card } from '../../components/ui/Card'
-import { CheckCircle, XCircle, Loader2, Users, ArrowRight, Mail } from 'lucide-react'
 
 interface InviteDetails {
   teamName: string
@@ -13,10 +13,20 @@ interface InviteDetails {
   expiresAt: string
 }
 
+const Screen = ({ title, children }: { title: string; children?: ReactNode }) => (
+  <AuthLayout>
+    <Head>
+      <title>Join a team | Stopline</title>
+    </Head>
+    <h1 className="text-balance text-5xl font-bold leading-none tracking-[-0.045em]">{title}</h1>
+    {children}
+  </AuthLayout>
+)
+
 export default function AcceptInvitePage() {
   const router = useRouter()
   const { token } = router.query
-  const { data: session, status } = useSession()
+  const { status } = useSession()
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [invite, setInvite] = useState<InviteDetails | null>(null)
@@ -29,7 +39,7 @@ export default function AcceptInvitePage() {
       .then(async (r) => {
         if (!r.ok) {
           const d = await r.json().catch(() => ({}))
-          setError(d.error || 'Invitation not found or expired')
+          setError(d.error || 'We could not find this invitation, or it has expired')
         } else {
           const d = await r.json()
           setInvite({
@@ -41,7 +51,7 @@ export default function AcceptInvitePage() {
           if (d.invite.isExpired) setError('This invitation has expired')
         }
       })
-      .catch(() => setError('Failed to load invitation details'))
+      .catch(() => setError('The invitation did not load. Check your connection and try again'))
       .finally(() => setIsLoading(false))
   }, [token])
 
@@ -64,10 +74,10 @@ export default function AcceptInvitePage() {
         }, 2000)
       } else {
         const data = await response.json()
-        setError(data.error || 'Failed to accept invitation')
+        setError(data.error || 'You could not be added to the team')
       }
-    } catch (err) {
-      setError('Something went wrong. Please try again.')
+    } catch {
+      setError('Something went wrong. Please try again')
     } finally {
       setIsAccepting(false)
     }
@@ -84,131 +94,69 @@ export default function AcceptInvitePage() {
         }),
       })
       router.push('/')
-    } catch (err) {
-      setError('Failed to decline invitation')
+    } catch {
+      setError('That did not go through. Please try again')
     }
   }
 
   if (isLoading) {
     return (
       <AuthLayout>
-        <Card className="text-center py-12">
-          <Loader2 className="h-12 w-12 mx-auto animate-spin text-blue-600 mb-4" />
-          <p className="text-slate-600">Loading invitation...</p>
-        </Card>
+        <p role="status" className="text-lg text-slate-600">
+          Opening your invitation…
+        </p>
       </AuthLayout>
     )
   }
 
   if (error) {
     return (
-      <AuthLayout>
-        <Card className="text-center py-12">
-          <XCircle className="h-16 w-16 mx-auto text-red-500 mb-4" />
-          <h1 className="text-2xl font-bold text-slate-900 mb-2">Invalid Invitation</h1>
-          <p className="text-slate-600 mb-6">{error}</p>
-          <Button variant="primary" onClick={() => router.push('/')}>
-            Go to Dashboard
-          </Button>
-        </Card>
-      </AuthLayout>
+      <Screen title="This invitation doesn’t work">
+        <p role="alert" className="mb-7 mt-3 text-lg text-slate-600">
+          {error.replace(/\.$/, '')}. Ask the person who invited you for a new link.
+        </p>
+        <Button size="lg" onClick={() => router.push('/')}>
+          Go to Stopline
+        </Button>
+      </Screen>
     )
   }
 
   if (isAccepted) {
     return (
-      <AuthLayout>
-        <Card className="text-center py-12">
-          <CheckCircle className="h-16 w-16 mx-auto text-emerald-500 mb-4" />
-          <h1 className="text-2xl font-bold text-slate-900 mb-2">Welcome to the Team!</h1>
-          <p className="text-slate-600">You have successfully joined {invite?.teamName}.</p>
-          <p className="text-sm text-slate-500 mt-2">Redirecting to dashboard...</p>
-        </Card>
-      </AuthLayout>
+      <Screen title={`You’re in ${invite?.teamName}`}>
+        <p role="status" className="mt-3 text-lg text-slate-600">
+          Opening your day…
+        </p>
+      </Screen>
     )
   }
 
-  // Not logged in
-  if (status === 'unauthenticated') {
-    return (
-      <AuthLayout>
-        <Card className="max-w-md mx-auto">
-          <div className="text-center mb-6">
-            <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Users className="h-8 w-8 text-blue-600" />
-            </div>
-            <h1 className="text-2xl font-bold text-slate-900">Team Invitation</h1>
-            <p className="text-slate-600 mt-2">
-              You have been invited to join <strong>{invite?.teamName}</strong>
-            </p>
-          </div>
+  const signedIn = status !== 'unauthenticated'
 
-          <div className="bg-slate-50 p-4 rounded-lg mb-6">
-            <div className="flex items-center gap-3 mb-3">
-              <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
-                <span className="text-blue-700 font-medium">{invite?.invitedBy.charAt(0)}</span>
-              </div>
-              <div>
-                <p className="font-medium text-slate-900">{invite?.invitedBy}</p>
-                <p className="text-sm text-slate-500">Team Admin</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 text-sm text-slate-600">
-              <Mail className="h-4 w-4" />
-              <span>Role: {invite?.role}</span>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <Button
-              variant="primary"
-              fullWidth
-              onClick={() => router.push(`/auth/login?callbackUrl=${encodeURIComponent(router.asPath)}`)}
-            >
-              Sign in to Accept
-              <ArrowRight className="h-4 w-4 ml-2" />
-            </Button>
-          </div>
-        </Card>
-      </AuthLayout>
-    )
-  }
-
-  // Logged in - show accept/decline
   return (
-    <AuthLayout>
-      <Card className="max-w-md mx-auto">
-        <div className="text-center mb-6">
-          <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4">
-            <Users className="h-8 w-8 text-blue-600" />
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900">Team Invitation</h1>
-          <p className="text-slate-600 mt-2">
-            Join <strong>{invite?.teamName}</strong>
-          </p>
-        </div>
-
-        <div className="bg-slate-50 p-4 rounded-lg mb-6">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
-              <span className="text-blue-700 font-medium">{invite?.invitedBy.charAt(0)}</span>
-            </div>
-            <div>
-              <p className="font-medium text-slate-900">{invite?.invitedBy}</p>
-              <p className="text-sm text-slate-500">Invited you as {invite?.role}</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-3">
-          <Button variant="primary" fullWidth onClick={handleAccept} loading={isAccepting}>
-            Accept Invitation
+    <Screen title={`Join ${invite?.teamName}`}>
+      <p className="mb-7 mt-3 text-lg text-slate-600">
+        {invite?.invitedBy} invited you. Your role will be {invite?.role.toLowerCase()}.
+      </p>
+      {signedIn ? (
+        <div className="flex flex-col gap-3">
+          <Button size="lg" fullWidth onClick={handleAccept} loading={isAccepting}>
+            Join the team
           </Button>
-          <Button variant="ghost" fullWidth onClick={handleDecline} disabled={isAccepting}>
-            Decline
+          <Button size="lg" variant="ghost" fullWidth onClick={handleDecline} disabled={isAccepting}>
+            No thanks
           </Button>
         </div>
-      </Card>
-    </AuthLayout>
+      ) : (
+        <Button
+          size="lg"
+          fullWidth
+          onClick={() => router.push(`/auth/login?callbackUrl=${encodeURIComponent(router.asPath)}`)}
+        >
+          Sign in to join
+        </Button>
+      )}
+    </Screen>
   )
 }
