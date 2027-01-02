@@ -71,7 +71,7 @@
     "node-mocks-http": "^1.18.1",
     "playwright": "^1.58.2",
     "prettier": "3.10.2",
-    "prisma": "^7.10.1",
+    "prisma": "^8.0.2",
     "puppeteer": "^25.19.0",
     "sharp": "^0.35.6",
     "ts-node": "^10.9.2",
